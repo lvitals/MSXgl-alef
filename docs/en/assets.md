@@ -64,6 +64,9 @@ bitmaps, including Japanese, Cyrillic, Arabic, Korean and European MSX sets:
 #include "font/font_mgl_sample8.h"
 ```
 
+The five `font_notjam_*8.h` are 8×8 fonts by Not Jam, under the CC0 license.
+`font_notjam_crooked8.h` has a block in place of `&`, `'` and `` ` ``.
+
 ## Data in the ROM
 
 Declare data `const`: without it they go to `.data`, which takes ROM *and* RAM.

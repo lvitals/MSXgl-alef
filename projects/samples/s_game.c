@@ -90,6 +90,13 @@ const Pawn_Frame g_FramesFall[] =
 	{ 9*16,	4,	NULL },
 };
 
+// Landing animation frames
+const Pawn_Frame g_FramesLand[] =
+{
+	{ 9*16,	6,	NULL },
+	{ 3*16,	4,	NULL },
+};
+
 // Actions id
 enum ANIM_ACTION_ID
 {
@@ -97,6 +104,7 @@ enum ANIM_ACTION_ID
 	ACTION_MOVE,
 	ACTION_JUMP,
 	ACTION_FALL,
+	ACTION_LAND,
 };
 
 // List of all player actions
@@ -106,6 +114,7 @@ const Pawn_Action g_AnimActions[] =
 	{ g_FramesMove, numberof(g_FramesMove), TRUE, TRUE },
 	{ g_FramesJump, numberof(g_FramesJump), TRUE, TRUE },
 	{ g_FramesFall, numberof(g_FramesFall), TRUE, TRUE },
+	{ g_FramesLand, numberof(g_FramesLand), FALSE, FALSE }, // Played once, then ChooseAction()
 };
 
 //=============================================================================
@@ -130,6 +139,15 @@ bool g_bFaceShown = FALSE;			// Side of the selected pattern table
 // FUNCTIONS
 //=============================================================================
 
+// Action that matches the state of the player.
+// Also the default action callback: it tells what follows the landing.
+u8 ChooseAction()
+{
+	if (g_bJumping)
+		return (g_VelocityY >= 0) ? ACTION_JUMP : ACTION_FALL;
+	return g_bMoving ? ACTION_MOVE : ACTION_IDLE;
+}
+
 // Physics callback
 void PhysicsEvent(u8 event, u8 tile)
 {
@@ -142,6 +160,8 @@ void PhysicsEvent(u8 event, u8 tile)
 		break;
 	
 	case PAWN_PHYSICS_COL_DOWN: // Handle downward collisions 
+		if (g_bJumping)
+			Pawn_SetAction(&g_PlayerPawn, ACTION_LAND);
 		g_bJumping = FALSE;
 		break;
 	
@@ -230,6 +250,7 @@ bool State_Initialize()
 	Pawn_SetPosition(&g_PlayerPawn, 16, 16);
 	Pawn_SetColorShade(&g_PlayerPawn, g_bFlicker);
 	Pawn_InitializePhysics(&g_PlayerPawn, PhysicsEvent, PhysicsCollision, 16, 16);
+	Pawn_SetDefaultAction(&g_PlayerPawn, ChooseAction);
 
 	// Initialize text
 	Print_SetPosition(0, 0);
@@ -268,14 +289,7 @@ bool State_Game()
 
 // VDP_SetColor(COLOR_DARK_GREEN);
 	// Update player animation & physics
-	u8 act = ACTION_IDLE;
-	if (g_bJumping && (g_VelocityY >= 0))
-		act = ACTION_JUMP;
-	else if (g_bJumping)
-		act = ACTION_FALL;
-	else if (g_bMoving)
-		act = ACTION_MOVE;
-	Pawn_SetAction(&g_PlayerPawn, act);
+	Pawn_SetAction(&g_PlayerPawn, ChooseAction()); // Ignored during the landing
 	Pawn_SetMovement(&g_PlayerPawn, g_DX, g_DY);
 // VDP_SetColor(COLOR_DARK_BLUE);
 	Pawn_Update(&g_PlayerPawn);

@@ -140,6 +140,10 @@ void SFX_Jump()
 }
 ```
 
+With `PSG_USE_NOTES=TRUE`, `PSG_SetNote(PSG_CHANNEL_A, NOTE_A, 3)` sets the period
+from a note and an octave (0 to 7); this one is the A at 440 Hz. Example: `s_psg`.
+This option changes the engine: see [engine options](build-system.md#engine-options).
+
 The library works in indirect mode (`PSG_INDIRECT`): these functions change a
 buffer, and **nothing is heard until `PSG_Apply()`**, once per frame. A period
 is 111861 divided by the frequency in Hz: 254 for A4 (440 Hz).

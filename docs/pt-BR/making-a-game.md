@@ -317,6 +317,19 @@ Pawn_PrepareDraw(&g_Player);            // em RAM, para o próximo quadro
 logo após o V-blank. `Pawn_Update()` com colisões é caro: cerca de 100 linhas de
 varredura no sample `s_game`.
 
+Depois de uma ação sem repetição vem a ação 0. Para escolher outra, monte com
+`PAWN_USE_DEFAULT_ACTION=TRUE` e informe uma função que devolve o número dela,
+depois de `Pawn_Initialize()`:
+
+```c
+u8 AfterAction() { return g_Moving ? ACTION_MOVE : ACTION_IDLE; }
+
+Pawn_SetDefaultAction(&g_Player, AfterAction);
+```
+
+O `s_game` a usa ao fim do pouso.
+Essa opção muda o engine: veja [opções do engine](build-system.md#opções-do-engine).
+
 ### Formas, sombreamento e virar o personagem
 
 * `Pawn_LoadShapes(dados, quadros, tabela, opções)` carrega quadros de 16×16

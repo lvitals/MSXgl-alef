@@ -109,6 +109,9 @@ enum NOTE
 	NOTE_B       // B
 };
 
+// Tone period of each note, from the first octave to the eighth
+extern const u16 g_PSG_Notes[];
+
 #endif // (PSG_USE_NOTES)
 
 //-----------------------------------------------------------------------------
@@ -224,6 +227,18 @@ void PSG_EnableNoise(u8 chan, bool val);
 //   chan - Channel to set (0 to 2; or PSG_CHANNEL_A, PSG_CHANNEL_B, PSG_CHANNEL_C)
 
 void PSG_EnableEnvelope(u8 chan, bool val);
+
+#if (PSG_USE_NOTES)
+// Function: PSG_SetNote
+// Set the tone of a given channel from a note
+// This function requires PSG_USE_NOTES and PSG_USE_EXTRA compile options to be set to TRUE.
+//
+// Parameters:
+//   chan   - Channel to set (0 to 2; or PSG_CHANNEL_A, PSG_CHANNEL_B, PSG_CHANNEL_C)
+//   note   - Note to play (0 to 11; NOTE_DO to NOTE_SI, or NOTE_C to NOTE_B)
+//   octave - Octave to play (0 to 7). The A at 440 Hz is NOTE_A in octave 3
+inline void PSG_SetNote(u8 chan, u8 note, u8 octave) { PSG_SetTone(chan, g_PSG_Notes[(octave * 12) + note]); }
+#endif // (PSG_USE_NOTES)
 
 #endif //(PSG_USE_EXTRA)
 

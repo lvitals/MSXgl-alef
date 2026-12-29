@@ -98,6 +98,9 @@ VDP_LoadSpritePattern(g_Shapes, 0, 4 * SHAPE_NUM);  // uma forma 16x16 são 4 pa
 
 * Em 16×16, os números de forma são múltiplos de 4.
 * `VDP_SetSpritePosition()` e `VDP_SetSpritePattern()` mudam um atributo.
+* `VDP_GetSpritePositionX()`, `VDP_GetSpritePositionY()`, `VDP_GetSpritePattern()`
+  e, no modo 1, `VDP_GetSpriteColorSM1()` leem o atributo da VRAM. Uma cópia em
+  RAM é mais rápida.
 * `VDP_DisableSpritesFrom(n)` encerra a lista em `n`; `VDP_HideSprite(n)` esconde
   só um.
 * O VDP mostra o sprite uma linha abaixo do seu Y.
@@ -242,6 +245,22 @@ As posições são em caracteres nos modos de tiles e em pixels nos bitmap.
 `Print_DrawFormat()` aceita `%i %d %u %x %c %s` para 16 bits, e `%I %D %U %X`
 para 32. É lenta: no jogo, redesenhe um número só quando ele mudar. Sombra e
 contorno existem nos modos bitmap.
+
+Com `PRINT_USE_FRAME=TRUE`, uma janela mantém o texto numa área da tela:
+
+```c
+Print_DrawBox(4, 10, 24, 11);
+Print_SetFrame(5, 11, 22, 9);   // X, Y, largura, altura
+Print_DrawText(g_Story);
+Print_DisableFrame();
+```
+
+As posições passam a ser relativas à janela, as linhas quebram na borda direita, e
+o que não cabe abaixo não é desenhado. `Print_ClearFrame()` limpa só a janela. Com
+`PRINT_USE_DRAW_STYLE=TRUE`, `Print_SetDrawStyle()` escolhe linhas e caixas
+simples, duplas, tracejadas ou cheias. A fonte precisa ter esses caracteres, como
+`font_mgl_sample6.h` e `font_mgl_sample8.h`. Exemplo: `s_text`.
+Essas opções mudam o engine: veja [opções do engine](build-system.md#opções-do-engine).
 
 As fontes estão em `engine/content/font/`. A fonte e os seus tiles dividem os 256
 padrões: escolha o primeiro padrão da fonte de acordo.

@@ -98,6 +98,9 @@ VDP_LoadSpritePattern(g_Shapes, 0, 4 * SHAPE_NUM);  // a 16x16 shape is 4 patter
 
 * In 16×16, shape numbers are multiples of 4.
 * `VDP_SetSpritePosition()`, `VDP_SetSpritePattern()` change one attribute.
+* `VDP_GetSpritePositionX()`, `VDP_GetSpritePositionY()`, `VDP_GetSpritePattern()`
+  and, in mode 1, `VDP_GetSpriteColorSM1()` read it back from the VRAM. A copy in
+  RAM is faster.
 * `VDP_DisableSpritesFrom(n)` ends the list at `n`; `VDP_HideSprite(n)` hides
   only one.
 * The VDP displays a sprite one line below its Y.
@@ -242,6 +245,22 @@ Positions are in characters in the tile modes, in pixels in the bitmap ones.
 `Print_DrawFormat()` accepts `%i %d %u %x %c %s` for 16 bits, and `%I %D %U %X`
 for 32. It is slow: in the game, redraw a number only when it changes.
 Shadows and outlines exist in the bitmap modes.
+
+With `PRINT_USE_FRAME=TRUE`, a frame keeps the text inside a window:
+
+```c
+Print_DrawBox(4, 10, 24, 11);
+Print_SetFrame(5, 11, 22, 9);   // X, Y, width, height
+Print_DrawText(g_Story);
+Print_DisableFrame();
+```
+
+Positions become relative to the frame, lines break at its right border, and
+what does not fit below is not drawn. `Print_ClearFrame()` clears only the window.
+With `PRINT_USE_DRAW_STYLE=TRUE`, `Print_SetDrawStyle()` selects simple, double,
+dashed or plain lines and boxes. The font must have these characters, as
+`font_mgl_sample6.h` and `font_mgl_sample8.h` do. Example: `s_text`.
+These options change the engine: see [engine options](build-system.md#engine-options).
 
 The fonts are in `engine/content/font/`. A font and your tiles share the 256
 patterns, so choose the first pattern of the font accordingly.

@@ -111,9 +111,42 @@ enum PRINT_ALIGN
 	PRINT_ALIGN_RIGHT,
 };
 
+#if (PRINT_USE_DRAW_STYLE)
+// Styles of the lines and boxes
+enum PRINT_DRAW_STYLE
+{
+	PRINT_DRAW_STYLE_LINE = 0,		// Simple line
+	PRINT_DRAW_STYLE_DOUBLE,		// Double line
+	PRINT_DRAW_STYLE_DASHED,		// Dashed line
+	PRINT_DRAW_STYLE_PLAIN,			// Plain
+	PRINT_DRAW_STYLE_MAX,
+};
+#endif
+
 //-----------------------------------------------------------------------------
 // STRUCTURES
 //-----------------------------------------------------------------------------
+
+#if (PRINT_USE_FRAME)
+// Text frame (screen coordinates)
+typedef struct Print_Frame
+{
+	UX X0;						//< Left
+	UY Y0;						//< Top
+	u16 X1;						//< Right (not included)
+	u16 Y1;						//< Bottom (not included)
+	bool Active;
+} Print_Frame;
+
+extern Print_Frame g_PrintFrame;
+
+// Frame to screen coordinate
+#define PRINT_FRAME_X(x)			((x) + g_PrintFrame.X0)
+#define PRINT_FRAME_Y(y)			((y) + g_PrintFrame.Y0)
+#else
+#define PRINT_FRAME_X(x)			(x)
+#define PRINT_FRAME_Y(y)			(y)
+#endif
 
 // Print module configuration structure
 typedef struct Print_Data
@@ -179,6 +212,10 @@ extern Print_Data* g_PrintData;
 #else
 extern Print_Data g_PrintData;
 #define PRINT_DATA (g_PrintData)
+#endif
+
+#if (PRINT_USE_DRAW_STYLE)
+extern u8 g_PrintDrawStyle;
 #endif
 
 //=============================================================================
@@ -265,8 +302,8 @@ inline const Print_Data* Print_GetFontInfo() { return &PRINT_DATA;}
 //   Y - Print cursor position Y coordinate
 inline void Print_SetPosition(UX x, UY y)
 {
-	PRINT_DATA.CursorX = x;
-	PRINT_DATA.CursorY = y;
+	PRINT_DATA.CursorX = PRINT_FRAME_X(x);
+	PRINT_DATA.CursorY = PRINT_FRAME_Y(y);
 }
 
 // Function: Print_SetPositionX
@@ -274,14 +311,14 @@ inline void Print_SetPosition(UX x, UY y)
 //
 // Parameters:
 //   X - Print cursor position X coordinate
-inline void Print_SetPositionX(UX x) { PRINT_DATA.CursorX = x; }
+inline void Print_SetPositionX(UX x) { PRINT_DATA.CursorX = PRINT_FRAME_X(x); }
 
 // Function: Print_SetPositionY
 // Set cursor Y coordinate.
 //
 // Parameters:
 //   Y - Print cursor position Y coordinate
-inline void Print_SetPositionY(UY y) { PRINT_DATA.CursorY = y; }
+inline void Print_SetPositionY(UY y) { PRINT_DATA.CursorY = PRINT_FRAME_Y(y); }
 
 // Function: Print_SetCharSize
 // Set character size.
@@ -408,6 +445,50 @@ inline void Print_SetSpriteID(u8 id) { PRINT_DATA.SpriteID = id; }
 
 
 //-----------------------------------------------------------------------------
+// Group: Frame
+// Keep the text inside a window of the screen
+//-----------------------------------------------------------------------------
+#if (PRINT_USE_FRAME)
+
+// Function: Print_SetFrame
+// Set the text frame and move the cursor to its top-left corner.
+// The coordinates of all the print functions become relative to the frame. The text goes to
+// the next line at the right border, and what is below the bottom one is not drawn.
+// <Print_Clear> and <Print_Backspace> ignore the frame.
+// This function requires PRINT_USE_FRAME compile option to be set to TRUE.
+//
+// Parameters:
+//   x      - Frame left coordinate on the screen
+//   y      - Frame top coordinate on the screen
+//   width  - Frame width (in print mode unit: characters in text modes, pixels in bitmap ones)
+//   height - Frame height (in print mode unit)
+void Print_SetFrame(UX x, UY y, u16 width, u16 height);
+
+// Function: Print_DisableFrame
+// Go back to the whole screen. The cursor is not moved.
+void Print_DisableFrame();
+
+// Function: Print_IsFramed
+// Tell if a text frame is active
+//
+// Return:
+//   FALSE if the text uses the whole screen
+inline bool Print_IsFramed() { return g_PrintFrame.Active; }
+
+// Function: Print_ClearFrame
+// Clear the text frame (the whole screen without one) and move the cursor to its top-left corner.
+// In bitmap modes, the frame left coordinate and width must be multiples of 2 (SCREEN 5 and 7) or 4 (SCREEN 6).
+//
+// Parameters:
+//   val - Color in bitmap modes, pattern index in text modes
+void Print_ClearFrame(u8 val);
+
+// Move the cursor to the right (internal)
+void Print_MoveRight(u16 offset);
+
+#endif // (PRINT_USE_FRAME)
+
+//-----------------------------------------------------------------------------
 // Group: Draw
 // Text draw functions
 //-----------------------------------------------------------------------------
@@ -483,21 +564,34 @@ void Print_DrawInt(i16 value);
 
 // Function: Print_Space
 // Print space.
+#if (PRINT_USE_FRAME)
+inline void Print_Space() { Print_MoveRight(PRINT_W(PRINT_DATA.UnitX)); }
+#else
 inline void Print_Space() { PRINT_DATA.CursorX += PRINT_W(PRINT_DATA.UnitX); }
+#endif
 
 // Function: Print_Tab
 // Print tabulation.
 inline void Print_Tab()
 {
+#if (PRINT_USE_FRAME)
+	// The columns start at the left border of the frame
+	u16 x = PRINT_DATA.CursorX - g_PrintFrame.X0;
+	Print_MoveRight(((x + PRINT_W(PRINT_DATA.UnitX) + PRINT_DATA.TabSize - 1) & ~(PRINT_DATA.TabSize - 1)) - x);
+#else
 	PRINT_DATA.CursorX += PRINT_W(PRINT_DATA.UnitX) + PRINT_DATA.TabSize - 1;
 	PRINT_DATA.CursorX &= ~(PRINT_DATA.TabSize - 1);
+#endif
 }
 
 // Function: Print_Return
 // Print return.
 inline void Print_Return()
 {
-	PRINT_DATA.CursorX = 0;
+	PRINT_DATA.CursorX = PRINT_FRAME_X(0);
+#if (PRINT_USE_FRAME)
+	if (PRINT_DATA.CursorY < g_PrintFrame.Y1) // Stop below the frame, so a long text never comes back to the top
+#endif
 	PRINT_DATA.CursorY += PRINT_H(PRINT_DATA.UnitY);
 }
 
@@ -739,6 +833,20 @@ void Print_DrawTextOutline(const c8* string, u8 color);
 // Boxes draw functions
 //-----------------------------------------------------------------------------
 #if (PRINT_USE_GRAPH)
+
+#if (PRINT_USE_DRAW_STYLE)
+// Function: Print_SetDrawStyle
+// Set the style of the lines and boxes. The font must have the characters:
+// > PRINT_DRAW_STYLE_LINE     16h to 1Bh
+// > PRINT_DRAW_STYLE_DOUBLE   96h to 9Bh
+// > PRINT_DRAW_STYLE_DASHED   18h to 1Dh
+// > PRINT_DRAW_STYLE_PLAIN    9Fh
+// This function requires PRINT_USE_DRAW_STYLE compile option to be set to TRUE.
+//
+// Parameters:
+//   style - New style (see <PRINT_DRAW_STYLE>)
+inline void Print_SetDrawStyle(u8 style) { g_PrintDrawStyle = style; }
+#endif
 
 // Function: Print_DrawLineH
 // Draw an horizontal line using characters

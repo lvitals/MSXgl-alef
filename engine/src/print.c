@@ -71,6 +71,25 @@ Print_Data g_PrintData;
 #endif
 
 
+#if (PRINT_USE_FRAME)
+Print_Frame g_PrintFrame = { 0, 0, 0xFFFF, 0xFFFF, FALSE };
+#endif
+
+#if (PRINT_USE_DRAW_STYLE)
+u8 g_PrintDrawStyle = PRINT_DRAW_STYLE_LINE;
+// Characters of each style: vertical, horizontal, upper-left, upper-right, lower-left, lower-right
+const u8 g_PrintStyleChar[PRINT_DRAW_STYLE_MAX][6] =
+{
+	{ 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B }, // Simple line
+	{ 0x96, 0x97, 0x98, 0x99, 0x9A, 0x9B }, // Double line
+	{ 0x1D, 0x1C, 0x18, 0x19, 0x1A, 0x1B }, // Dashed line
+	{ 0x9F, 0x9F, 0x9F, 0x9F, 0x9F, 0x9F }, // Plain
+};
+#define PRINT_DRAW_CHR(idx)			g_PrintStyleChar[g_PrintDrawStyle][idx]
+#else
+#define PRINT_DRAW_CHR(idx)			(0x16 + (idx))
+#endif
+
 // Table use to quick decimal-to-hexadecimal conversion
 const c8 g_HexChar[16] = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F' };
 
@@ -1041,7 +1060,8 @@ void Print_DrawTextShadow(const c8* string, i8 offsetX, i8 offsetY, u8 color)
 	Print_DrawText(string);
 	// Second pass
 	PRINT_DATA.FX = 0;
-	Print_SetPosition(x, y);
+	PRINT_DATA.CursorX = x;
+	PRINT_DATA.CursorY = y;
 	Print_DrawText(string);
 	Print_EnableShadow(FALSE);
 }
@@ -1078,7 +1098,8 @@ void Print_DrawTextOutline(const c8* string, u8 color)
 	Print_DrawText(string);
 	// Second pass
 	PRINT_DATA.FX = 0;
-	Print_SetPosition(x, y);
+	PRINT_DATA.CursorX = x;
+	PRINT_DATA.CursorY = y;
 	Print_DrawText(string);
 	Print_EnableShadow(FALSE);
 }
@@ -1142,11 +1163,92 @@ void Print_Backspace(u8 num)
 	}
 }
 
+#if (PRINT_USE_FRAME)
+//-----------------------------------------------------------------------------
+// Set the text frame
+void Print_SetFrame(UX x, UY y, u16 width, u16 height)
+{
+	g_PrintFrame.X0 = x;
+	g_PrintFrame.Y0 = y;
+	g_PrintFrame.X1 = x + width;
+	g_PrintFrame.Y1 = y + height;
+	g_PrintFrame.Active = TRUE;
+	Print_SetPosition(0, 0);
+}
+
+//-----------------------------------------------------------------------------
+// Go back to the whole screen
+void Print_DisableFrame()
+{
+	g_PrintFrame.X0 = 0;
+	g_PrintFrame.Y0 = 0;
+	g_PrintFrame.X1 = 0xFFFF;
+	g_PrintFrame.Y1 = 0xFFFF;
+	g_PrintFrame.Active = FALSE;
+}
+
+//-----------------------------------------------------------------------------
+// Move the cursor to the right; new line if it does not fit in the coordinate
+void Print_MoveRight(u16 offset)
+{
+	offset += PRINT_DATA.CursorX;
+	PRINT_DATA.CursorX = (UX)offset;
+	if (PRINT_DATA.CursorX != offset)
+		Print_Return();
+}
+
+//-----------------------------------------------------------------------------
+// Clear the text frame
+void Print_ClearFrame(u8 val)
+{
+	// Only the part on the screen
+	bool bitmap = VDP_IsBitmapMode(VDP_GetMode());
+	u16 x1 = g_PrintFrame.X1;
+	if (x1 > PRINT_DATA.ScreenWidth)
+		x1 = PRINT_DATA.ScreenWidth;
+	u16 y1 = bitmap ? 212 : 24;
+	if (y1 > g_PrintFrame.Y1)
+		y1 = g_PrintFrame.Y1;
+	if ((x1 > g_PrintFrame.X0) && (y1 > g_PrintFrame.Y0))
+	{
+		u16 width = x1 - g_PrintFrame.X0;
+		if (bitmap)
+		{
+			#if (PRINT_USE_BITMAP)
+				VDP_CommandHMMV(g_PrintFrame.X0, g_PrintFrame.Y0, width, y1 - g_PrintFrame.Y0, Print_MergeColor(val));
+				VDP_CommandWait();
+			#endif
+		}
+		#if (PRINT_USE_TEXT)
+		else
+		{
+			u16 dst = g_ScreenLayoutLow + (g_PrintFrame.Y0 * PRINT_DATA.ScreenWidth) + g_PrintFrame.X0;
+			for (u8 y = g_PrintFrame.Y0; y < y1; ++y)
+			{
+				VDP_FillVRAM(val, dst, g_ScreenLayoutHigh, width);
+				dst += PRINT_DATA.ScreenWidth;
+			}
+		}
+		#endif
+	}
+	Print_SetPosition(0, 0);
+}
+#endif // (PRINT_USE_FRAME)
+
 //-----------------------------------------------------------------------------
 // Print a single character
 // @param		chr			The character to draw
 void Print_DrawChar(u8 chr)
 {
+	#if (PRINT_USE_FRAME)
+		if ((u16)PRINT_DATA.CursorX + PRINT_W(PRINT_DATA.UnitX) > g_PrintFrame.X1) // New line at the right border
+			Print_Return();
+		if ((u16)PRINT_DATA.CursorY + PRINT_H(PRINT_DATA.UnitY) > g_PrintFrame.Y1) // Nothing below the frame
+		{
+			Print_MoveRight(PRINT_W(PRINT_DATA.UnitX));
+			return;
+		}
+	#endif
 	#if (PRINT_USE_VALIDATOR)
 		if (PRINT_DATA.CursorX + PRINT_W(PRINT_DATA.UnitX) > PRINT_DATA.ScreenWidth) // Handle automatic new-line when 
 			Print_Return();
@@ -1157,7 +1259,11 @@ void Print_DrawChar(u8 chr)
 	PRINT_DATA.DrawChar(chr);
 
 	// PRINT_DATA.DrawChar(chr);
-	PRINT_DATA.CursorX += PRINT_W(PRINT_DATA.UnitX);
+	#if (PRINT_USE_FRAME)
+		Print_MoveRight(PRINT_W(PRINT_DATA.UnitX));
+	#else
+		PRINT_DATA.CursorX += PRINT_W(PRINT_DATA.UnitX);
+	#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1443,7 +1549,7 @@ void Print_DrawFormat(const c8* format, ...)
 void Print_DrawLineH(UX x, UY y, u8 len)
 {
 	Print_SetPosition(x, y);
-	Print_DrawCharX(0x17, len);
+	Print_DrawCharX(PRINT_DRAW_CHR(1), len);
 }
 
 //-----------------------------------------------------------------------------
@@ -1453,7 +1559,7 @@ void Print_DrawLineV(UX x, UY y, u8 len)
 	for (u8 i = 0; i < len; i++)
 	{
 		Print_SetPosition(x, y + i);
-		Print_DrawChar(0x16);
+		Print_DrawChar(PRINT_DRAW_CHR(0));
 	}
 }
 
@@ -1463,13 +1569,13 @@ void Print_DrawBox(UX x, UY y, u8 width, u8 height)
 {
 	// Draw corners
 	Print_SetPosition(x, y);
-	Print_DrawChar(0x18);
+	Print_DrawChar(PRINT_DRAW_CHR(2));
 	Print_SetPosition(x + width - 1, y);
-	Print_DrawChar(0x19);
+	Print_DrawChar(PRINT_DRAW_CHR(3));
 	Print_SetPosition(x, y + height - 1);
-	Print_DrawChar(0x1A);
+	Print_DrawChar(PRINT_DRAW_CHR(4));
 	Print_SetPosition(x + width - 1, y + height - 1);
-	Print_DrawChar(0x1B);
+	Print_DrawChar(PRINT_DRAW_CHR(5));
 
 	// Draw horizontal lines
 	Print_DrawLineH(x + 1, y,              width - 2);

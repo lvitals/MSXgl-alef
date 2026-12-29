@@ -29,6 +29,15 @@ struct ModeData
 	u8        mode;
 };
 
+// Pages
+enum PAGE
+{
+	PAGE_TEXT = 0,	// Sample text
+	PAGE_FONT,		// All the characters of the font
+	PAGE_FRAME,		// Boxes and text frame
+	PAGE_MAX,
+};
+
 //=============================================================================
 // READ-ONLY DATA
 //=============================================================================
@@ -41,6 +50,11 @@ struct ModeData
 #include "font/font_mgl_mini2.h"
 #include "font/font_mgl_sample6.h"
 #include "font/font_tsm9900.h"
+#include "font/font_notjam_clean8.h"
+#include "font/font_notjam_crooked8.h"
+#include "font/font_notjam_manuscript8.h"
+#include "font/font_notjam_oldpeculiar8.h"
+#include "font/font_notjam_prophet8.h"
 
 // Font list
 const struct FontData g_Fonts[] = 
@@ -53,6 +67,11 @@ const struct FontData g_Fonts[] =
 	{ g_Font_MGL_Mini2,		"MGL Mini 2" },
 	{ g_Font_MGL_Sample6,	"MGL Sample 6px" },
 	{ g_Font_TMS9900,		"TMS 9900" },
+	{ g_Font_NotJam_Clean8,			"NotJam Clean" },
+	{ g_Font_NotJam_Crooked8,		"NotJam Crooked" },
+	{ g_Font_NotJam_Manuscript8,	"NotJam Manuscript" },
+	{ g_Font_NotJam_OldPeculiar8,	"NotJam Old Peculiar" },
+	{ g_Font_NotJam_Prophet8,		"NotJam Prophet" },
 };
 
 // Modes data
@@ -85,11 +104,27 @@ const u8 g_ChrAnim[] = { '|', '\\', '-', '/' };
 
 u8 g_CurrentFont = 1;
 u8 g_CurrentMode = 0;
-bool g_DisplayFont = 0;
+u8 g_Page = PAGE_TEXT;
 
 //=============================================================================
 // HELPER FUNCTIONS
 //=============================================================================
+
+//-----------------------------------------------------------------------------
+// Draw a box of each style, and a text kept in a window
+void DrawFrame()
+{
+	for (u8 i = 0; i < PRINT_DRAW_STYLE_MAX; ++i)
+	{
+		Print_SetDrawStyle(i);
+		Print_DrawBox(i * 8, 6, 7, 3);
+	}
+	Print_SetDrawStyle(PRINT_DRAW_STYLE_DOUBLE);
+	Print_DrawBox(4, 10, 24, 11);
+	Print_SetFrame(5, 11, 22, 9); // Inside the box
+	Print_DrawText(g_SampleText); // The end does not fit: it is not drawn
+	Print_DisableFrame();
+}
 
 //-----------------------------------------------------------------------------
 // Draw page
@@ -99,7 +134,10 @@ void DrawPage()
 	VDP_SetColor(0xF0);
 	VDP_FillVRAM_16K(0, 0x0000, 0x4000); // Clear VRAM
 	
-	Print_SetTextFont(g_Fonts[g_CurrentFont].data, 1);
+	if (g_Page == PAGE_FRAME)
+		Print_SetTextFont(g_Font_MGL_Sample6, 1); // It has the characters of the boxes
+	else
+		Print_SetTextFont(g_Fonts[g_CurrentFont].data, 1);
 	Print_SetColor(0xF, 0x0);
 
 	Print_SetPosition(0, 0);
@@ -111,7 +149,7 @@ void DrawPage()
 	Print_DrawText(g_Modes[g_CurrentMode].name);
 
 	Print_DrawText("\nFont: ");
-	Print_DrawText(g_Fonts[g_CurrentFont].name);
+	Print_DrawText((g_Page == PAGE_FRAME) ? "MGL Sample 6px" : g_Fonts[g_CurrentFont].name);
 
 #if (MSX_VERSION >= MSX_2)
 	if (g_Modes[g_CurrentMode].mode == VDP_MODE_TEXT2)
@@ -129,7 +167,9 @@ void DrawPage()
 	}
 #endif // (MSX_VERSION >= MSX_2)
 
-	if (g_DisplayFont)
+	if (g_Page == PAGE_FRAME)
+		DrawFrame();
+	else if (g_Page == PAGE_FONT)
 	{
 		Print_DrawText("\n\n");
 		const struct Print_Data* data = Print_GetFontInfo();
@@ -155,7 +195,7 @@ void DrawPage()
 	}
 	
 	Print_SetPosition(0, 23);
-	Print_DrawText("<> Scr Mode  ^v Font  F1 Sample");
+	Print_DrawText("<> Scr Mode  ^v Font  F1 Page");
 }
 
 //=============================================================================
@@ -200,7 +240,8 @@ void main()
 		}
 		if (Keyboard_IsKeyPressed(KEY_F1))
 		{
-			g_DisplayFont = 1 - g_DisplayFont;
+			g_Page++;
+			g_Page %= PAGE_MAX;
 			DrawPage();
 		}
 		

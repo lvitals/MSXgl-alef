@@ -63,7 +63,7 @@ Good starting points:
 | `s_pcmenc` | PCM-Encoder: samples on the PSG | MSX1 | `ROM_32K` |
 | `s_pcmplay` | PCM player | MSX1 | `ROM_32K` |
 | `s_print` | text: fonts, modes, effects | MSX2 | `ROM_32K` |
-| `s_psg` | PSG registers | MSX1 | `ROM_32K` |
+| `s_psg` | PSG registers and notes | MSX1 | `ROM_32K` |
 | `s_pt3` | PT3 player (Vortex Tracker) | MSX2 | `ROM_32K` |
 | `s_qrcode` | QR code generator | MSX2 | `ROM_32K` |
 | `s_qrtiny` | QR code generator, small version | MSX2 | `ROM_32K` |
@@ -75,7 +75,7 @@ Good starting points:
 | `s_swsprt` | software sprites with two pages | MSX2 | `ROM_ASCII8` |
 | `s_swtile` | software tiles | MSX2 | `ROM_32K` |
 | `s_sys` | slots and machine information | MSX1 | `ROM_32K` |
-| `s_text` | text modes | MSX2 | `ROM_32K` |
+| `s_text` | text modes, text frame and box styles | MSX2 | `ROM_32K` |
 | `s_trilo` | Trilo Tracker player (SCC) | MSX1 | `ROM_KONAMI_SCC` |
 | `s_usr` | USR routine for BASIC (Ninja Tap) | MSX1 | `BIN_USR` |
 | `s_v9990` | V9990 (Graphics 9000) | MSX1 | `ROM_32K` |
@@ -99,4 +99,5 @@ Good starting points:
 | `projects/targets` | one program in every format and mapper size, with boot and interrupt options |
 | `projects/tests/video_frequency` | diagnosis of `VIDEO_FREQ` |
 | `projects/tests/regression` | automated tests of the engine, OK or FAIL on the screen; two variants of the options |
+| `projects/tests/features` | the same for the features added after MSXgl 1.5.3 |
 | `projects/tests/mapper` | 16-bit mappers: segments above 255 and `set_bank` |

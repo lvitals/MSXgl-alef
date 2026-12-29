@@ -239,6 +239,10 @@ void main()
 	bool bContinue = TRUE;
 	while (bContinue)
 	{
+		// Position of the first sprite, read back from the VRAM
+		Print_SetPosition(18, 19);
+		Print_DrawFormat("#0 X%2x Y%2x", VDP_GetSpritePositionX(0), VDP_GetSpritePositionY(0));
+
 		// VDP_SetColor(COLOR_LIGHT_BLUE);
 		WaitVBlank();
 		// VDP_SetColor(COLOR_DARK_BLUE);

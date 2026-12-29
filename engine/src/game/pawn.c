@@ -290,8 +290,16 @@ void Pawn_UpdateAnimation()
 		}
 		else // stop action and transit to default action
 		{
+			#if (PAWN_USE_DEFAULT_ACTION)
+			u8 id = 0;
+			if (g_Pawn->ActionDefault != NULL)
+				id = g_Pawn->ActionDefault();
+			Pawn_ForceSetAction(g_Pawn, id);
+			act = &g_Pawn->ActionList[id];
+			#else
 			Pawn_ForceSetAction(g_Pawn, 0);
 			act = &g_Pawn->ActionList[0];
+			#endif
 		}
 	}
 

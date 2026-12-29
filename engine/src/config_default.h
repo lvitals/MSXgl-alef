@@ -359,6 +359,16 @@
 	#warning PRINT_USE_GRAPH is not defined in "msxgl_config.h"! Default value will be used: TRUE
 	#define PRINT_USE_GRAPH				TRUE
 #endif
+// PRINT_USE_DRAW_STYLE
+#ifndef PRINT_USE_DRAW_STYLE
+	#warning PRINT_USE_DRAW_STYLE is not defined in "msxgl_config.h"! Default value will be used: FALSE
+	#define PRINT_USE_DRAW_STYLE		FALSE
+#endif
+// PRINT_USE_FRAME
+#ifndef PRINT_USE_FRAME
+	#warning PRINT_USE_FRAME is not defined in "msxgl_config.h"! Default value will be used: FALSE
+	#define PRINT_USE_FRAME				FALSE
+#endif
 // PRINT_USE_FORMAT
 #ifndef PRINT_USE_FORMAT
 	#warning PRINT_USE_FORMAT is not defined in "msxgl_config.h"! Default value will be used: TRUE

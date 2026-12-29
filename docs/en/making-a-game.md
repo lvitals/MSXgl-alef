@@ -318,6 +318,19 @@ Pawn_PrepareDraw(&g_Player);            // in RAM, for the next frame
 after the V-blank. `Pawn_Update()` with collisions is expensive: about 100
 scanlines in the `s_game` sample.
 
+An action that does not loop is followed by action 0. To choose another one, build
+with `PAWN_USE_DEFAULT_ACTION=TRUE` and give a function that returns its number,
+after `Pawn_Initialize()`:
+
+```c
+u8 AfterAction() { return g_Moving ? ACTION_MOVE : ACTION_IDLE; }
+
+Pawn_SetDefaultAction(&g_Player, AfterAction);
+```
+
+`s_game` uses it at the end of the landing.
+This option changes the engine: see [engine options](build-system.md#engine-options).
+
 ### Shapes, shading and turning around
 
 * `Pawn_LoadShapes(data, frames, table, flags)` loads 16×16 frames into a

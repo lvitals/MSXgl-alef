@@ -115,6 +115,9 @@ const struct UIEntry g_UIEntries[24] =
 	{ 64, 128, 0, SetNoisePeriod }, { 128, 128, 1, NULL },           { 192, 128, 2, NULL },
 };
 
+// Notes of the keys 1 to 7
+const u8 g_NoteKeys[7] = { NOTE_DO, NOTE_RE, NOTE_MI, NOTE_FA, NOTE_SOL, NOTE_LA, NOTE_SI };
+
 //=============================================================================
 // MEMORY DATA
 //=============================================================================
@@ -399,7 +402,7 @@ void main()
 	// Footer
 	Print_DrawLineH(0, 22, 32);
 	Print_SetPosition(0, 23);
-	Print_DrawText("\x81\x82\x80:Move H:Up N:Down");
+	Print_DrawText("\x81\x82\x80:Move H:Up N:Down 1-7:Note");
 	
 	// Sprite
 	for (u8 i = 0; i < 24; ++i)
@@ -476,6 +479,18 @@ void main()
 				entry->Func(entry->Chan, ACTION_HOLD_DOWN);
 		}
 		prevDown = newDown;
+
+		// Play a note on the channel of the cursor
+		u8 row0 = Keyboard_Read(0);
+		for (u8 i = 0; i < 7; ++i)
+		{
+			if (!(row0 & (2 << i))) // Keys 1 to 7: bits 1 to 7
+			{
+				u8 chan = g_UIEntries[g_CursorPos].Chan;
+				PSG_SetNote(chan, g_NoteKeys[i], 3);
+				SetTonePeriod(chan, ACTION_NONE);
+			}
+		}
 
 		Halt();
 		count++;

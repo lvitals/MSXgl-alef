@@ -47,6 +47,7 @@ projects: sdk
 	cd projects/samples && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../$(SDK) MSXBIN=../../$(SDK)/bin/
 	cd projects/tests/video_frequency && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/regression && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
+	cd projects/tests/features && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/mapper && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 
 sdk: files libs
@@ -109,4 +110,5 @@ uninstall: $(MSXTOOL)
 clean: $(MSXTOOL)
 	$(MSXTOOL) rm projects/template/build projects/template_msx2/build projects/targets/build \
 		projects/samples/build projects/tests/video_frequency/build \
-		projects/tests/regression/build projects/tests/mapper/build build $(MSXTOOL)
+		projects/tests/regression/build projects/tests/features/build \
+		projects/tests/mapper/build build $(MSXTOOL)

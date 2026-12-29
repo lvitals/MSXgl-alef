@@ -711,6 +711,12 @@
 #ifndef PRINT_USE_GRAPH
 	#define PRINT_USE_GRAPH				TRUE	// Allow use of character lines and boxes
 #endif
+#ifndef PRINT_USE_DRAW_STYLE
+	#define PRINT_USE_DRAW_STYLE		FALSE	// Add line styles to the character lines and boxes (double, dashed, plain)
+#endif
+#ifndef PRINT_USE_FRAME
+	#define PRINT_USE_FRAME				FALSE	// Add a text frame: the text is kept inside a window of the screen
+#endif
 #ifndef PRINT_USE_VALIDATOR
 	#define PRINT_USE_VALIDATOR			TRUE	// Add validator character code
 #endif
@@ -789,6 +795,9 @@
 #endif
 #ifndef PAWN_USE_SPRT_FX
 	#define PAWN_USE_SPRT_FX			FALSE	// Allow sprite effects (crop, flip, mask, rotate)
+#endif
+#ifndef PAWN_USE_DEFAULT_ACTION
+	#define PAWN_USE_DEFAULT_ACTION		FALSE	// Add a callback to choose the action that follows a not looping one (action 0 otherwise)
 #endif
 #ifndef PAWN_SPRITE_SIZE
 	#define PAWN_SPRITE_SIZE			16		// Sprite size mode (8 for 8x8 pixel mode, or 16 for 16x16)

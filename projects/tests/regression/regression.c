@@ -11,13 +11,9 @@
 #include "device/ninjatap.h"
 #include "vgm/vgm_player.h"
 #include "vgm/lvgm_player.h"
-
-#define SKIPPED						0xFF
-#define CHECK(num, cond)			if (!(cond)) return (num)
+#include "../test.h"
 
 u8 Print_MergeColor(u8 color); // Not in print.h
-
-u8 g_Buffer[600];
 
 //=============================================================================
 // TOOLS
@@ -33,24 +29,6 @@ __NAKED u8 IsInterruptEnabled()
 		dec l
 		ret
 	__endasm;
-}
-
-// Tell if a VRAM area has the same value everywhere
-bool IsVRAMFilled(u16 addr, u8 high, u16 size, u8 val)
-{
-	while (size)
-	{
-		u16 len = size > 256 ? 256 : size;
-		VDP_ReadVRAM(addr, high, g_Buffer, len);
-		for (u16 i = 0; i < len; ++i)
-			if (g_Buffer[i] != val)
-				return FALSE;
-		addr += len;
-		if (addr < len)
-			high++;
-		size -= len;
-	}
-	return TRUE;
 }
 
 // Tell if a RAM area has the same value everywhere
@@ -111,15 +89,6 @@ u8 Test_DynamicMerge()
 	CHECK(3, Mem_GetDynamicSize(b) == 50);
 	CHECK(4, Mem_DynamicAlloc(40) == a);
 	return 0;
-}
-
-c8 g_Text[16];
-u8 g_TextLen;
-
-void CaptureChar(u8 chr)
-{
-	if (g_TextLen < sizeof(g_Text) - 1)
-		g_Text[g_TextLen++] = chr;
 }
 
 #if (PRINT_USE_32B)
@@ -589,12 +558,6 @@ u8 Test_VGMWait()
 // MAIN
 //=============================================================================
 
-typedef struct Test
-{
-	const c8* Name;
-	u8 (*Function)();
-} Test;
-
 const Test g_Tests[] =
 {
 	{ "FastFillVRAM",   Test_FastFill },
@@ -625,45 +588,7 @@ const Test g_Tests[] =
 	{ "VGM wait",       Test_VGMWait },
 };
 
-u8 g_Results[numberof(g_Tests)];
-
 void main()
 {
-	for (u8 i = 0; i < numberof(g_Tests); ++i)
-		g_Results[i] = g_Tests[i].Function();
-
-	// The results, in two columns
-	VDP_SetMode(VDP_MODE_SCREEN0);
-	VDP_ClearVRAM();
-	Print_SetTextFont(PRINT_DEFAULT_FONT, 1);
-	Print_DrawTextAt(0, 0, "MSXgl regression tests");
-	u8 failed = 0;
-	for (u8 i = 0; i < numberof(g_Tests); ++i)
-	{
-		u8 x = (i & 1) ? 20 : 0;
-		u8 y = 2 + i / 2;
-		u8 res = g_Results[i];
-		Print_DrawTextAt(x, y, g_Tests[i].Name);
-		Print_SetPosition(x + 13, y);
-		if (res == 0)
-			Print_DrawText("OK");
-		else if (res == SKIPPED)
-			Print_DrawText("SKIP");
-		else
-		{
-			Print_DrawText("FAIL");
-			Print_DrawInt(res);
-			failed++;
-		}
-	}
-	Print_SetPosition(0, 22);
-	if (failed)
-	{
-		Print_DrawInt(failed);
-		Print_DrawText(" FAILED");
-	}
-	else
-		Print_DrawText("ALL PASSED");
-	while (1)
-		Halt();
+	RunTests("MSXgl regression tests", g_Tests, numberof(g_Tests));
 }

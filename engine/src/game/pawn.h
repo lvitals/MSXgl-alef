@@ -33,6 +33,12 @@
 	#define PAWN_USE_SPRT_FX		FALSE
 #endif
 
+// PAWN_USE_DEFAULT_ACTION
+#ifndef PAWN_USE_DEFAULT_ACTION
+	#warning PAWN_USE_DEFAULT_ACTION is not defined in "msxgl_config.h"! Default value will be used: FALSE
+	#define PAWN_USE_DEFAULT_ACTION	FALSE
+#endif
+
 // PAWN_SPRITE_SIZE
 #ifndef PAWN_SPRITE_SIZE
 	#warning PAWN_SPRITE_SIZE is not defined in "msxgl_config.h"! Default value will be used: 16
@@ -276,6 +282,11 @@ enum PAWN_SPRITE_FX
 };
 #endif
 
+#if (PAWN_USE_DEFAULT_ACTION)
+// Default action callback: return the ID of the action to start
+typedef u8 (*Pawn_ActionCB)();
+#endif
+
 // Pawn structure
 typedef struct Pawn
 {
@@ -293,6 +304,9 @@ typedef struct Pawn
 	u8					AnimTimer;		// Animation timer (into the current step)
 	u8					Update;			// Pawn update flags
 	u8					Counter;		// Global update counter
+#if (PAWN_USE_DEFAULT_ACTION)
+	Pawn_ActionCB		ActionDefault;	// Default action callback (NULL for the action 0)
+#endif
 #if (PAWN_USE_RT_LOAD)
 	const void*			PatternAddr;	// Pattern base address
 #if (PAWN_USE_SPRT_FX)
@@ -403,6 +417,18 @@ inline void Pawn_RestartAction(Game_Pawn* pawn) { pawn->AnimTimer = 0; pawn->Ani
 // Return:
 //   Current action ID of the pawn.
 inline u8 Pawn_GetAction(Pawn* pawn) { return pawn->ActionId; }
+
+#if (PAWN_USE_DEFAULT_ACTION)
+// Function: Pawn_SetDefaultAction
+// Set the callback that chooses the action to start when a not looping one is finished.
+// Without callback, it is the action 0. To be called after <Pawn_Initialize>, which removes the callback.
+// Available only when PAWN_USE_DEFAULT_ACTION is TRUE.
+//
+// Parameters:
+//   pawn - Pointer to pawn structure.
+//   cb   - Callback that returns the action ID (NULL for the action 0).
+inline void Pawn_SetDefaultAction(Pawn* pawn, Pawn_ActionCB cb) { pawn->ActionDefault = cb; }
+#endif
 
 #if (PAWN_TILEMAP_SRC == PAWN_TILEMAP_SRC_RAM)
 // Function: Pawn_SetTileMap

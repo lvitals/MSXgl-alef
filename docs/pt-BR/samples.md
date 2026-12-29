@@ -62,7 +62,7 @@ Bons pontos de partida:
 | `s_pcmenc` | PCM-Encoder (PCM no PSG) | MSX1 | `ROM_32K` |
 | `s_pcmplay` | player de PCM | MSX1 | `ROM_32K` |
 | `s_print` | impressão de texto (fontes, modos, efeitos) | MSX2 | `ROM_32K` |
-| `s_psg` | controle do PSG | MSX1 | `ROM_32K` |
+| `s_psg` | controle do PSG e notas | MSX1 | `ROM_32K` |
 | `s_pt3` | player PT3 (Vortex Tracker) | MSX2 | `ROM_32K` |
 | `s_qrcode` | gerador de QR code | MSX2 | `ROM_32K` |
 | `s_qrtiny` | gerador de QR code, versão pequena | MSX2 | `ROM_32K` |
@@ -74,7 +74,7 @@ Bons pontos de partida:
 | `s_swsprt` | sprites por software com duas páginas | MSX2 | `ROM_ASCII8` |
 | `s_swtile` | tiles por software | MSX2 | `ROM_32K` |
 | `s_sys` | módulo de sistema (slots, informação da máquina) | MSX1 | `ROM_32K` |
-| `s_text` | modos de texto | MSX2 | `ROM_32K` |
+| `s_text` | modos de texto, janela de texto e estilos de caixa | MSX2 | `ROM_32K` |
 | `s_trilo` | player do Trilo Tracker (SCC) | MSX1 | `ROM_KONAMI_SCC` |
 | `s_usr` | rotina USR do BASIC (Ninja Tap) | MSX1 | `BIN_USR` |
 | `s_v9990` | VDP V9990 (Graphics 9000) | MSX1 | `ROM_32K` |
@@ -98,4 +98,5 @@ em `build/s_game_<formato>/`. As opções de mapper do emulador estão em
 | `projects/targets` | um programa em cada formato e tamanho de mapper, com opções de boot e interrupção |
 | `projects/tests/video_frequency` | diagnóstico do `VIDEO_FREQ` |
 | `projects/tests/regression` | testes automáticos do engine, com OK ou FAIL na tela; duas variantes de opções |
+| `projects/tests/features` | o mesmo para os recursos acrescentados depois da MSXgl 1.5.3 |
 | `projects/tests/mapper` | mappers de 16 bits: segmentos acima de 255 e `set_bank` |

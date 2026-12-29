@@ -140,6 +140,10 @@ void SFX_Jump()
 }
 ```
 
+Com `PSG_USE_NOTES=TRUE`, `PSG_SetNote(PSG_CHANNEL_A, NOTE_A, 3)` define o período
+por nota e oitava (0 a 7); esta é o Lá de 440 Hz. Exemplo: `s_psg`.
+Essa opção muda o engine: veja [opções do engine](build-system.md#opções-do-engine).
+
 A biblioteca trabalha no modo indireto (`PSG_INDIRECT`): essas funções mudam um
 buffer, e **nada soa até `PSG_Apply()`**, uma vez por quadro. O período é 111861
 dividido pela frequência em Hz: 254 para o Lá 4 (440 Hz).

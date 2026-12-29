@@ -1218,6 +1218,46 @@ void VDP_SetSpritePattern(u8 index, u8 shape);
 //   color - Sprite color (LSB 4-bits) + optional EC flag (see <VDP_SPRITE_EC>)
 void VDP_SetSpriteColorSM1(u8 index, u8 color);
 
+// Function: VDP_GetSpritePositionX
+// Get sprite position X from the attribute table in VRAM. [MSX1/2/2+/TR]
+//
+// Parameters:
+//   index - Sprite index in the attribute table [0:31].
+//
+// Return:
+//   X screen coordinate.
+inline u8 VDP_GetSpritePositionX(u8 index) { return VDP_Peek(g_SpriteAttributeLow + 1 + (index * 4), g_SpriteAttributeHigh); }
+
+// Function: VDP_GetSpritePositionY
+// Get sprite position Y from the attribute table in VRAM. [MSX1/2/2+/TR]
+//
+// Parameters:
+//   index - Sprite index in the attribute table [0:31].
+//
+// Return:
+//   Y screen coordinate.
+inline u8 VDP_GetSpritePositionY(u8 index) { return VDP_Peek(g_SpriteAttributeLow + (index * 4), g_SpriteAttributeHigh); }
+
+// Function: VDP_GetSpritePattern
+// Get sprite pattern from the attribute table in VRAM. [MSX1/2/2+/TR]
+//
+// Parameters:
+//   index - Sprite index in the attribute table [0:31].
+//
+// Return:
+//   Sprite pattern index (in 16x16 mode, a multiple of 4).
+inline u8 VDP_GetSpritePattern(u8 index) { return VDP_Peek(g_SpriteAttributeLow + 2 + (index * 4), g_SpriteAttributeHigh); }
+
+// Function: VDP_GetSpriteColorSM1
+// Get sprite color (Sprite Mode 1) from the attribute table in VRAM. [MSX1/2/2+/TR]
+//
+// Parameters:
+//   index - Sprite index in the attribute table [0:31].
+//
+// Return:
+//   Sprite color (LSB 4-bits) + optional EC flag (see <VDP_SPRITE_EC>).
+inline u8 VDP_GetSpriteColorSM1(u8 index) { return VDP_Peek(g_SpriteAttributeLow + 3 + (index * 4), g_SpriteAttributeHigh); }
+
 #if (MSX_VERSION >= MSX_2)
 	
 // Function: VDP_SetSpriteUniColor

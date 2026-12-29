@@ -65,6 +65,9 @@ europeu do MSX:
 #include "font/font_mgl_sample8.h"
 ```
 
+As cinco `font_notjam_*8.h` são fontes 8×8 de Not Jam, com licença CC0. A
+`font_notjam_crooked8.h` tem um bloco no lugar de `&`, `'` e `` ` ``.
+
 ## Dados na ROM
 
 Declare os dados como `const`: sem isso eles vão para o `.data`, que gasta ROM *e*
