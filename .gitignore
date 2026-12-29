@@ -1,0 +1,14 @@
+# everything make builds: each project's build/ (ROMs, .com, .bin, disks,
+# objects, libmsxgl.a, maps, build/tools)
+build/
+
+# compiler and linker outputs anywhere else (the .bin under content/ and
+# tools/dos are sources)
+*.o
+*.a
+*.rom
+*.dsk
+*.map
+*.com
+# msxtool of the build, made beside its source
+tools/msxtool/msxtool

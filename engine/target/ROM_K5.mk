@@ -1,0 +1,2 @@
+# ROM_K5: ROM_KONAMI_SCC
+include $(MSXGL)/target/ROM_KONAMI_SCC.mk
