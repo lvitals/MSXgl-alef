@@ -97,3 +97,5 @@ em `build/s_game_<formato>/`. As opções de mapper do emulador estão em
 | `projects/template_msx2` | o mesmo para MSX2 |
 | `projects/targets` | um programa em cada formato e tamanho de mapper, com opções de boot e interrupção |
 | `projects/tests/video_frequency` | diagnóstico do `VIDEO_FREQ` |
+| `projects/tests/regression` | testes automáticos do engine, com OK ou FAIL na tela; duas variantes de opções |
+| `projects/tests/mapper` | mappers de 16 bits: segmentos acima de 255 e `set_bank` |

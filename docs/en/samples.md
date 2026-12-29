@@ -98,3 +98,5 @@ Good starting points:
 | `projects/template_msx2` | the same for MSX2 |
 | `projects/targets` | one program in every format and mapper size, with boot and interrupt options |
 | `projects/tests/video_frequency` | diagnosis of `VIDEO_FREQ` |
+| `projects/tests/regression` | automated tests of the engine, OK or FAIL on the screen; two variants of the options |
+| `projects/tests/mapper` | 16-bit mappers: segments above 255 and `set_bank` |

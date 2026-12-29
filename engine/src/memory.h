@@ -198,6 +198,10 @@ void* Mem_DynamicAlloc(u16 size);
 //   ptr - Address of the allocated memory chunk
 void Mem_DynamicFree(void* ptr);
 
+// Function: Mem_DynamicMerge
+// Merge the contiguous free chunks, to be able to allocate bigger ones
+void Mem_DynamicMerge();
+
 // Function: Mem_GetDynamicSize
 // Get the size of a dynamically allocated memory chunk
 //

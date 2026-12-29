@@ -598,6 +598,7 @@ void VDP_FillVRAM_16K(u8 value, u16 dest, u16 count);
 // Function: VDP_FastFillVRAM_16K
 // Fill VRAM area with a given value [MSX1/2/2+/TR]
 // Use ultra fast 16-bits using 16 unrolled out loop (~14,9 cc)
+// The display must be off (see <VDP_EnableDisplay>): faster than what the VDP accepts while it draws, bytes would be lost
 //
 // Parameters:
 //   value	- Byte value to copy in VRAM

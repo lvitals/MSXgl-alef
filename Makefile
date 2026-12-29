@@ -2,7 +2,7 @@
 #
 #   make                  the SDK in build/msxgl: the tools and the
 #                         libraries (make -j: the libraries in parallel)
-#   make projects         template, template_msx2, targets and samples,
+#   make projects         template, template_msx2, targets, samples and tests,
 #                         with that SDK (each also builds alone: make in its
 #                         directory)
 #   make install          the SDK into PREFIX/lib/msxgl, its tools into
@@ -46,6 +46,8 @@ projects: sdk
 	cd projects/targets && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../$(SDK) MSXBIN=../../$(SDK)/bin/
 	cd projects/samples && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../$(SDK) MSXBIN=../../$(SDK)/bin/
 	cd projects/tests/video_frequency && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
+	cd projects/tests/regression && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
+	cd projects/tests/mapper && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 
 sdk: files libs
 
@@ -106,4 +108,5 @@ uninstall: $(MSXTOOL)
 
 clean: $(MSXTOOL)
 	$(MSXTOOL) rm projects/template/build projects/template_msx2/build projects/targets/build \
-		projects/samples/build projects/tests/video_frequency/build build $(MSXTOOL)
+		projects/samples/build projects/tests/video_frequency/build \
+		projects/tests/regression/build projects/tests/mapper/build build $(MSXTOOL)

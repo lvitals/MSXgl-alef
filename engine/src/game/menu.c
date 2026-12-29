@@ -90,7 +90,13 @@ void Menu_DefaultEventCB(u8 event)
 // Initialize a menu
 void Menu_Initialize(const Menu* menus)
 {
+	#if (MENU_SCREEN_WIDTH == MENU_VARIABLE)
+	u8 width = g_MenuData.ScrWidth; // May be set before the initialization
+	#endif
 	Mem_Set(0x00, (u8*)&g_MenuData, sizeof(MenuData));
+	#if (MENU_SCREEN_WIDTH == MENU_VARIABLE)
+	g_MenuData.ScrWidth = width ? width : 32;
+	#endif
 	g_MenuData.Table = menus;
 	#if (MENU_USE_DEFAULT_CALLBACK)
 	g_MenuData.InputPrev = 0xFF;

@@ -71,7 +71,10 @@ void LVGM_DecodePSG()
 		case 0xD0: // More common byte (R#n = X)
 		{
 			u8 reg = *g_LVGM_Pointer & 0x0F;
-			PSG_SetRegister(reg, g_LVGM_PSG_Default);
+			u8 val = g_LVGM_PSG_Default;
+			if (reg == PSG_REG_MIXER)
+				val = (val & 0x3F) | 0x80; // MSX I/O ports direction: port A as input, port B as output
+			PSG_SetRegister(reg, val);
 			break;
 		}
 
