@@ -61,7 +61,7 @@ bool VGM_Play(const void* addr, bool loop)
 	if (g_VGM_Header->Loop_offset)
 		g_VGM_Loop = (u8*)((u16)&g_VGM_Header->Loop_offset + (u16)g_VGM_Header->Loop_offset);
 	else
-		g_VGM_Loop = 0;
+		g_VGM_Loop = g_VGM_Pointer; // No loop point: loop the whole song
 	g_VGM_WaitCount = 0;
 
 	if (Sys_Is50Hz())
@@ -77,6 +77,13 @@ bool VGM_Play(const void* addr, bool loop)
 void VGM_Resume()
 {
 	g_VGM_State |= VGM_STATE_PLAY;
+
+	// After a stop, the music starts again from the muted state
+	if (g_VGM_State & VGM_STATE_STOP)
+	{
+		g_VGM_State &= ~VGM_STATE_STOP;
+		return;
+	}
 
 	#if (PSG_USE_RESUME)
 	if (VGM_ContainsPSG())
@@ -125,6 +132,7 @@ void VGM_Pause()
 void VGM_Stop()
 {
 	VGM_Pause();
+	g_VGM_State |= VGM_STATE_STOP; // The chips state saved by the mute must not be restored
 	g_VGM_Pointer = (u8*)((u16)&g_VGM_Header->Data_offset + (u16)g_VGM_Header->Data_offset);
 	g_VGM_WaitCount = 0;
 }
@@ -140,7 +148,12 @@ void VGM_Decode()
 	{
 		if (*g_VGM_Pointer == 0xA0) // AY8910, write value dd to register aa
 		{
-			PSG_SetRegister(g_VGM_Pointer[1], g_VGM_Pointer[2]);
+			u8 reg = g_VGM_Pointer[1];
+			u8 val = g_VGM_Pointer[2];
+			if (reg == PSG_REG_MIXER)
+				val = (val & 0x3F) | 0x80; // MSX I/O ports direction: port A as input, port B as output
+			if (reg <= PSG_REG_SHAPE) // Not the I/O ports
+				PSG_SetRegister(reg, val);
 			g_VGM_Pointer += 2;
 		}
 		#if (VGM_USE_SCC)
@@ -196,9 +209,10 @@ void VGM_Decode()
 		}
 		else if (*g_VGM_Pointer == 0x66) // End of sound data
 		{
-			if ((g_VGM_Loop != 0) && (g_VGM_State & VGM_STATE_LOOP))
+			if (g_VGM_State & VGM_STATE_LOOP)
 			{
 				g_VGM_Pointer = g_VGM_Loop;
+				continue; // Don't skip the first command of the loop
 			}
 			else
 			{
@@ -208,7 +222,7 @@ void VGM_Decode()
 		}
 		else if ((*g_VGM_Pointer & 0xF0) == 0x70) // wait n+1 samples, n can range from 0 to 15.
 		{
-			g_VGM_WaitCount += 1 + *g_VGM_Pointer & 0x0F;
+			g_VGM_WaitCount += 1 + (*g_VGM_Pointer & 0x0F);
 		}
 		else
 		{

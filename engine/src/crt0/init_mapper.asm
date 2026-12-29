@@ -24,6 +24,11 @@ crt0_init_mapper:
 	inc		a
 	ld		(BANK1_ADDR),a			; Segment 1 in Bank 1
 	ld		(g_Bank1Segment),a
+#if ROM_MAPPER == ROM_ASCII16X
+	xor		a
+	ld		(g_Bank0Segment+1),a	; 16-bit segment numbers
+	ld		(g_Bank1Segment+1),a
+#endif
 
 #elif ROM_MAPPER == ROM_KONAMI
 	xor		a
@@ -92,24 +97,24 @@ crt0_init_mapper:
 	ld		(g_Bank3Segment),hl
 
 #elif ROM_MAPPER == ROM_POPOLON
-	; Disable offset
+	; 16-bit mapper mode
 	ld		a,(g_ROMSlotID)
 	ld		hl,POPOLON_CFGR
-	ld		e,POPOLON_CFGR_OD
+	ld		e,POPOLON_CFGR_M16
 	call	WRSLT
 	; Initialize banks register
-	xor		a
-	ld		(BANK0_ADDR),a			; Segment 0 in Bank 0
-	ld		(g_Bank0Segment),a
-	inc		a
-	ld		(BANK1_ADDR),a			; Segment 1 in Bank 1
-	ld		(g_Bank1Segment),a
-	inc		a
-	ld		(BANK2_ADDR),a			; Segment 2 in Bank 2
-	ld		(g_Bank2Segment),a
-	inc		a
-	ld		(BANK3_ADDR),a			; Segment 3 in Bank 3
-	ld		(g_Bank3Segment),a
+	ld		hl,0x0000
+	ld		(BANK0_ADDR),hl			; Segment 0 in Bank 0
+	ld		(g_Bank0Segment),hl
+	inc		l
+	ld		(BANK1_ADDR),hl			; Segment 1 in Bank 1
+	ld		(g_Bank1Segment),hl
+	inc		l
+	ld		(BANK2_ADDR),hl			; Segment 2 in Bank 2
+	ld		(g_Bank2Segment),hl
+	inc		l
+	ld		(BANK3_ADDR),hl			; Segment 3 in Bank 3
+	ld		(g_Bank3Segment),hl
 
 #else
 	#error "init_mapper.asm: ROM_MAPPER is not a ROM mapper"

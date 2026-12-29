@@ -47,6 +47,10 @@ VDP.
 | `BIN_USR` | 0xC000 | após o código | rotina `USR` do BASIC |
 | `RAW` | `CODEADDR` | após o código | um driver; `CODEADDR` é obrigatório |
 
+`ROM_POPOLON` usa o modo de mapper de 16 bits das edições Game e Developer do
+cartucho, até 16 MB. Para uma ROM de até 2 MB, use `ROM_KONAMI_SCC`, que funciona em
+todas as edições.
+
 Nomes curtos: `ROM` = `ROM_32K`, `ROM_K4` = `ROM_KONAMI`, `ROM_K5` =
 `ROM_KONAMI_SCC`, `DOS` = `DOS1`, `BOOT` = `DOS0`, `BIN` e `BAS` = `BIN_DISK`,
 `USR` = `BIN_USR`, `DRIVER` = `RAW`.

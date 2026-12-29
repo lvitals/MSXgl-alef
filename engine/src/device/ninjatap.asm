@@ -350,9 +350,9 @@ CKNTAP:
 ;	LD		(RESULT+3),A
 ; Restore Port (6,7,8=H)
 	ld		de, 0xFF3F
-	jp		PORSEL
-;	EI
-;	RET
+	call	PORSEL
+	ei
+	ret
 
 ;======================================
 ; Connection Check Sub.
@@ -490,7 +490,9 @@ MGL_CKNTAP:
 	ld		(g_NTap_Buffer), bc
 // Restore Port (6,7,8=H)
 	ld		de, 0xFF3F
-	jp		MGL_PORSEL
+	call	MGL_PORSEL
+	ei
+	ret
 
 //======================================
 // Connection Check Sub.

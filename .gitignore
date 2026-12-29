@@ -2,13 +2,25 @@
 # objects, libmsxgl.a, maps, build/tools)
 build/
 
-# compiler and linker outputs anywhere else (the .bin under content/ and
-# tools/dos are sources)
+# compiler and linker outputs anywhere else
 *.o
 *.a
+*.so
+*.elf
+*.exe
 *.rom
 *.dsk
+*.cas
 *.map
 *.com
+*.bin
+# binaries that are sources: game and engine data, NinjaTap driver, MSX-DOS
+!**/content/**/*.bin
+!engine/lib/*.bin
+!tools/dos/*
+
 # msxtool of the build, made beside its source
 tools/msxtool/msxtool
+
+# working notes
+/ROADMAP.md

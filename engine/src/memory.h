@@ -135,7 +135,7 @@ inline void Mem_FastCopy_16b(const void* src, void* dest, u16 size) { Mem_FastCo
 // Parameters:
 //   val - Value to write
 //   dst - Destination address
-//   size - The size of data to fill. Note: A size of 0 mean 65536
+//   size - The size of data to fill. Note: A size of 0 mean 65536. A size of 1 needs MEM_USE_VALIDATOR
 void Mem_Set(u8 val, void* dest, u16 size);
 #endif // (MEM_USE_BUILTIN)
 
@@ -145,7 +145,7 @@ void Mem_Set(u8 val, void* dest, u16 size);
 // Parameters:
 //   val - Value to write
 //   dst - Destination address
-//   size - The size of data to fill. Note: size can be 1 to 32767. 0 mean 32768
+//   size - The size of data to fill, in bytes. Note: must be even, 4 or more
 void Mem_Set_16b(u16 val, void* dest, u16 size);
 
 #if (MEM_USE_FASTSET)
@@ -156,7 +156,7 @@ void Mem_Set_16b(u16 val, void* dest, u16 size);
 // Parameters:
 //   val - Value to write
 //   dst - Destination address
-//   size - The size of data to fill. Note: A size of 0 mean 65536
+//   size - The size of data to fill. Note: A size of 0 mean 65536. A size of 1 needs MEM_USE_VALIDATOR
 void Mem_FastSet(u8 val, void* dest, u16 size);
 #endif
 

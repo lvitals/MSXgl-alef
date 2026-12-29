@@ -173,7 +173,7 @@ extern u8 g_SpriteColorHigh;		// Address of the Sprite Color Table
 #else // if (VDP_VRAM_ADDR == VDP_VRAM_ADDR_17)
 	#define VADDR					u32
 	#define VADDR_LO(a)				(u16)(a)
-	#define VADDR_HI(a)				(((u16)(a)) >> 16)
+	#define VADDR_HI(a)				(((u32)(a)) >> 16)
 	#define VADDR_GET(lo, hi)		(((u32)(hi)) << 16 | ((u32)(lo)))
 	#define VADDR_14_CODE(a)
 	#define VADDR_17_CODE(a)		a
@@ -1571,4 +1571,4 @@ void VDP_CommandCustomR32(const VDP_Command* data);
 // Send VDP custom command through buffer (form registres 36 to 46). [MSX2/2+/TR]
 void VDP_CommandCustomR36(const VDP_Command36* data);
 
-#endif
+#endif

@@ -132,7 +132,7 @@ typedef void (*callback)(void);				// Callback default signature
 
 #define BIT_SET(val, bit)			val |=  (1 << (bit))  		// Macro to set a given bit in an integer
 #define BIT_CLR(val, bit)			val &= ~(1 << (bit))  		// Macro to clear a given bit in an integer
-#define BIT_ISSET(val, bit)			((val) & (1 << (bit)) != 0)	// Macro to tell if a given bit is set or not
+#define BIT_ISSET(val, bit)			(((val) & (1 << (bit))) != 0)	// Macro to tell if a given bit is set or not
 
 #define SET_LOW(word, val)			((u8*)(&(word)))[0] = (val)
 #define SET_HIGH(word, val)			((u8*)(&(word)))[1] = (val)

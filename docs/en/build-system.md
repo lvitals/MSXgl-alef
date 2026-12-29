@@ -56,7 +56,7 @@ support each machine named, choosing at run time.
 | `MAINSEGS` | the mapper's | segments of the main program |
 | `SEGMENTS` | `NAME` | base name of the segment sources |
 | `RAWFILES` | | `segment:file ...` |
-| `BANKEDCALL` | `0` | `1` adds the `set_bank` and `get_bank` routines for assembly |
+| `BANKEDCALL` | `0` | `1` adds the `set_bank` and `get_bank` routines for assembly (segments 0 to 255) |
 
 ### Boot and interrupts
 

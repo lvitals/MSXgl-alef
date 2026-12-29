@@ -146,7 +146,7 @@ void PSG_SetMixer(u8 mix)
 #else // if (PSG_ACCESS == PSG_DIRECT)
 
 	Port_Write(PSG_PORT_REG, PSG_REG_MIXER);
-	Port_Write(PSG_PORT_WRITE, ~mix);
+	Port_Write(PSG_PORT_WRITE, (Port_Read(PSG_PORT_READ) & 0b11000000) | (~mix & 0b00111111)); // Keep the I/O port direction (bits #6 & #7)
 
 #endif
 }

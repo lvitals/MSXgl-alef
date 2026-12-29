@@ -35,6 +35,7 @@ const u8  g_LVGM_Ident[4] = { 'l', 'V', 'G', 'M' };
 const LVGM_Header* g_LVGM_Header;
 const u8*                 g_LVGM_Pointer;
 const u8*                 g_LVGM_LoopAddr;
+const u8*                 g_LVGM_StartAddr;
 u8                        g_LVGM_Devices;
 u8                        g_LVGM_PSG_Default;
 u8                        g_LVGM_Wait;
@@ -60,7 +61,10 @@ void LVGM_DecodePSG()
 		case 0x00: // R#0n = nn
 		{
 			u8 reg = *g_LVGM_Pointer;
-			PSG_SetRegister(reg, *++g_LVGM_Pointer);
+			u8 val = *++g_LVGM_Pointer;
+			if (reg == PSG_REG_MIXER)
+				val = (val & 0x3F) | 0x80; // MSX I/O ports direction: port A as input, port B as output
+			PSG_SetRegister(reg, val);
 			break;
 		}
 
@@ -85,7 +89,7 @@ void LVGM_DecodePSG()
 		// case 0xC0: // R#13 = n
 		default:
 		{
-			PSG_SetRegister(g_LVGM_RegTable[*g_LVGM_Pointer >> 4], *g_LVGM_Pointer);
+			PSG_SetRegister(g_LVGM_RegTable[*g_LVGM_Pointer >> 4], *g_LVGM_Pointer & 0x1F); // Without the opcode: R#13 bit #7 means "do not write"
 			break;
 		}
 	}
@@ -251,6 +255,21 @@ void  LVGM_DecodeOPL4()
 #endif
 
 //-----------------------------------------------------------------------------
+// Reset the decoder to the beginning of the music
+static void LVGM_Reset()
+{
+	g_LVGM_Pointer = g_LVGM_StartAddr;
+	g_LVGM_LoopAddr = g_LVGM_StartAddr;
+	g_LVGM_Wait = 0;
+	g_LVGM_CurChip = LVGM_CHIP_PSG;
+	#if (LVGM_USE_PSG)
+	g_LVGM_Decode = LVGM_DecodePSG;
+	#else
+	g_LVGM_Decode = NULL;
+	#endif
+}
+
+//-----------------------------------------------------------------------------
 // Play a LVGM data
 bool LVGM_Play(const void* addr, bool loop)
 {
@@ -280,30 +299,55 @@ bool LVGM_Play(const void* addr, bool loop)
 		g_LVGM_PSG_Default = *g_LVGM_Pointer++;
 
 	// Init variables
-	g_LVGM_LoopAddr = g_LVGM_Pointer;
-	g_LVGM_Wait = 0;
-	g_LVGM_CurChip = LVGM_CHIP_PSG;
-	#if (LVGM_USE_PSG)
-	g_LVGM_Decode = LVGM_DecodePSG;
-	#else
-	g_LVGM_Decode = NULL;
-	#endif
+	g_LVGM_StartAddr = g_LVGM_Pointer;
+	LVGM_Reset();
 
-	LVGM_Pause();
-	LVGM_Resume();
+	LVGM_Pause(); // Mute all sound chips
+	g_LVGM_State |= LVGM_STATE_PLAY;
 	return TRUE;
 }
 
 //-----------------------------------------------------------------------------
-// Play a LVGM data
+// Stop music playback
 void LVGM_Stop()
 {
 	LVGM_Pause();
+	LVGM_Reset();
+	g_LVGM_State |= LVGM_STATE_STOP; // The chips state saved by the mute must not be restored
+}
 
-	g_LVGM_Pointer = (const u8*)(g_LVGM_Header) + 2;
-	if (g_LVGM_Header->Option & LVGM_OPTION_DEVICE)
-		g_LVGM_Pointer++;
-	g_LVGM_Wait = 0;
+//-----------------------------------------------------------------------------
+// Resume music playback
+void LVGM_Resume()
+{
+	g_LVGM_State |= LVGM_STATE_PLAY;
+
+	// After a stop, the music starts again from the muted state
+	if (g_LVGM_State & LVGM_STATE_STOP)
+	{
+		g_LVGM_State &= ~LVGM_STATE_STOP;
+		return;
+	}
+
+	#if (LVGM_USE_PSG && PSG_USE_RESUME)
+	if (LVGM_IncludePSG())
+		PSG_Resume();
+	#endif
+
+	#if (LVGM_USE_MSXMUSIC && MSXMUSIC_USE_RESUME)
+	if (LVGM_IncludeOPLL())
+		MSXMusic_Resume();
+	#endif
+
+	#if (LVGM_USE_MSXAUDIO && MSXAUDIO_USE_RESUME)
+	if (LVGM_IncludeOPL())
+		MSXAudio_Resume();
+	#endif
+
+	#if (LVGM_USE_SCC && SCC_USE_RESUME)
+	if (LVGM_IncludeSCC())
+		SCC_Resume();
+	#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -410,7 +454,7 @@ void LVGM_Decode()
 
 			case LVGM_OP_NOTIFY:
 			#if (LVGM_USE_NOTIFY)
-				if (g_LVGM_Callback(*++g_LVGM_Pointer))
+				if (!g_LVGM_Callback(*++g_LVGM_Pointer)) // FALSE: the callback has changed the playback pointer
 					continue;
 			#else
 				g_LVGM_Pointer++; // Skip notification
@@ -431,7 +475,7 @@ void LVGM_Decode()
 					g_LVGM_Callback(0xFF);
 				#endif
 					g_LVGM_Pointer = g_LVGM_LoopAddr;
-					break;
+					continue; // Don't skip the first byte of the loop
 				}
 				LVGM_Stop();
 				return;

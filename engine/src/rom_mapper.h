@@ -139,30 +139,19 @@
 
 #elif (ROM_MAPPER == ROM_POPOLON)
 
-#define POPOLON_OFFSET				0x3800
-#define POPOLON_OFFSET_LOW			0x3800
-//	7	6	5	4	3	2	1	0	
-//	S7	S6	S5	S4	S3	S2	S1	S0 	
-//	└───┴───┴───┴───┴───┴───┴───┴── 8 bits of the low part of the Offset (1 step = 1 segment)
-#define POPOLON_OFFSET_HIGH			0x3801
-//	7	6	5	4	3	2	1	0	
-//	x	x	x	x	x	S10	S9	S8 	
-//						└───┴───┴── 3 bits of the high part of the Offset (1 step = 256 segments)
+// https://github.com/popolonfr/Flash-ROM-SCC-Cartridge
+// 16-bit mapper mode (Game and Developer editions). For a ROM up to 2 MB, use ROM_KONAMI_SCC
 
+// Offset register (Multi-ROM and Developer editions), added to the segment of every bank
+#define POPOLON_OFFSET				0x3800
+#define POPOLON_OFFSET_LOW			0x3800 // 8 bits of the low part (1 step = 1 segment)
+#define POPOLON_OFFSET_HIGH			0x3801 // 6 bits of the high part (1 step = 256 segments)
+
+// Operating mode register (Game and Developer editions)
 #define POPOLON_CONFIG				0x3804
-//	7	6	5	4	3	2	1	0	
-//	x	x	x	x	x	x	x	DO 	
-//  							└── Disable Offset (set 1 to disable, 0 to enable)
-#define POPOLON_OFFSET_ENABLE		0b00000000
-#define POPOLON_OFFSET_DISABLE		0b00000001
+#define POPOLON_CONFIG_M16			0b00000010 // Mapper mode (0: 8-bit, 1: 16-bit)
 
 	extern u16 g_Bank0Segment[MAPPER_BANKS];
-
-	// Set the mapper offset (will increment all banks segments by the given offset)
-	// inline void POPOLON_SET_OFFSET(u16 offset) { BIOS_InterSlotWrite(g_ROMSlotID, POPOLON_OFFSET, offset & 0xFF); BIOS_InterSlotWrite(g_ROMSlotID, POPOLON_OFFSET + 1, offset >> 8); }
-
-	// 
-	// inline void POPOLON_SET_CONFIG(u8 val) { BIOS_InterSlotWrite(g_ROMSlotID, POPOLON_CONFIG, val); }
 
 	// Set the current segment of the given bank
 	inline void SET_BANK_SEGMENT(u8 b, u16 s)

@@ -127,6 +127,7 @@ enum LVGM_STATE
 {
 	LVGM_STATE_50HZ = 0b00000001,
 	LVGM_STATE_LOOP = 0b00000010,
+	LVGM_STATE_STOP = 0b01000000, // Stopped: resume starts from a clean state
 	LVGM_STATE_PLAY = 0b10000000,
 };
 
@@ -161,7 +162,7 @@ typedef struct LVGM_Header
 	u8	Device;     // see <LVGM_CHIP>
 } LVGM_Header;
 
-// Notification callback signature
+// Notification callback signature. Return FALSE if the callback has changed the playback pointer, otherwise TRUE
 typedef bool (*LVGM_NotifyCB)(u8);
 
 //=============================================================================
@@ -231,8 +232,8 @@ inline bool LVGM_IsFrequency60Hz() { return (g_LVGM_State & LVGM_STATE_50HZ) == 
 inline bool LVGM_IsPlaying() { return g_LVGM_State & LVGM_STATE_PLAY; }
 
 // Function: LVGM_Resume
-// Resume music playback
-inline void LVGM_Resume() { g_LVGM_State |= LVGM_STATE_PLAY; }
+// Resume music playback (after a stop, from the beginning of the music)
+void LVGM_Resume();
 
 // Function: LVGM_Pause
 // Pause music playback
@@ -295,6 +296,7 @@ inline u8 LVGM_GetDefaultPSGValue() { return g_LVGM_PSG_Default; }
 #if (LVGM_USE_NOTIFY)
 // Function: LVGM_SetNotifyCallback
 // Set the function to be called when a notification is triggered
+// It must return FALSE when it has changed the playback pointer (with LVGM_SetPointer), otherwise TRUE
 //
 // Parameters:
 //   cb	- Callback function

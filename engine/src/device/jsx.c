@@ -133,13 +133,14 @@ __NAKED u8 JSX_Read(enum INPUT_PORT port, u8* buffer)
 		rrca
 		and 0b00001111
 		add a,b	// Total number of bytes to read
+		jr z,jsx_read_detect_end	// Nothing to read
 		ld b,a	// Setup loop counter
 	jsx_read_detect_loop:
 		ld a,15
 		out (P_PSG_REGS),a	// Select R#15
 		ld a,l
 		out (P_PSG_DATA),a	// Set Pin 6 LOW and Pin 8 HIGH
-		ld a,l
+		ld a,h
 		out (P_PSG_DATA),a	// Set Pin 6 and Pin 8 HIGH
 		ld a,14
 		out (P_PSG_REGS),a	// Select R#14
@@ -148,6 +149,7 @@ __NAKED u8 JSX_Read(enum INPUT_PORT port, u8* buffer)
 		ld (de),a	// Store read byte in destination buffer
 		inc de
 		djnz jsx_read_detect_loop
+	jsx_read_detect_end:
 		ld a,c
 		ld l,a
 		ld h,0
@@ -249,6 +251,7 @@ __NAKED u8 JSXC_Read(enum INPUT_PORT port, u8* buffer)
 		rrca
 		and 0b00001111	// Masking the lower 6 bits shouldn't be necessary
 		add a,b	// Add number of axis and number of button rows to know the number of bytes to read
+		jr z,jsxc_read_detect_end	// Nothing to read
 		ld b,a	// Setup the loop counter
 		// Send pulse on pin 8 and read a byte
 	jsxc_read_detect_loop:

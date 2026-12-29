@@ -103,10 +103,9 @@
 
 //-----------------------------------------------------------------------------
 // Popolon SCC registers
-#define POPOLON_OFF			0x3800		// Mapper 16-bit offset register
-#define POPOLON_CFGR		0x3804		// Configuration register
-#define POPOLON_CFGR_OE		0b00000000	// Offset enable (default mode)
-#define POPOLON_CFGR_OD		0b00000001	// Offset disable
+#define POPOLON_OFF			0x3800		// Mapper 14-bit offset register (8 KB unit)
+#define POPOLON_CFGR		0x3804		// Operating mode register (Game and Developer editions)
+#define POPOLON_CFGR_M16	0b00000010	// 16-bit mapper mode
 
 //-----------------------------------------------------------------------------
 // ISR types

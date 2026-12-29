@@ -22,6 +22,7 @@ enum VGM_STATE
 {
 	VGM_STATE_50HZ = 0b00000001,
 	VGM_STATE_LOOP = 0b00000010,
+	VGM_STATE_STOP = 0b01000000, // Stopped: resume starts from a clean state
 	VGM_STATE_PLAY = 0b10000000,
 };
 

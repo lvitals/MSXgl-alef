@@ -46,6 +46,10 @@ The 16 KB (MSX1) or 64–128 KB (MSX2) of video memory are apart, behind the VDP
 | `BIN_USR` | 0xC000 | after the code | a `USR` routine for BASIC |
 | `RAW` | `CODEADDR` | after the code | a driver; `CODEADDR` is mandatory |
 
+`ROM_POPOLON` uses the 16-bit mapper mode of the Game and Developer editions of the
+cartridge, up to 16 MB. For a ROM up to 2 MB, use `ROM_KONAMI_SCC`, which works on
+every edition.
+
 Short names: `ROM` = `ROM_32K`, `ROM_K4` = `ROM_KONAMI`, `ROM_K5` =
 `ROM_KONAMI_SCC`, `DOS` = `DOS1`, `BOOT` = `DOS0`, `BIN` and `BAS` =
 `BIN_DISK`, `USR` = `BIN_USR`, `DRIVER` = `RAW`.

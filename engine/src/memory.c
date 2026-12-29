@@ -198,6 +198,8 @@ __NAKED void Mem_Set(u8 val, void* dest, u16 size)
 		or a,c
 		jp z,mem_fill_end
 		dec bc
+		ld a,b	// DEC BC does not change the flags
+		or a,c
 		jp z,mem_fill_end
 #else
 		dec bc
@@ -226,9 +228,9 @@ __NAKED void Mem_Set_16b(u16 val, void* dest, u16 size)
 		push hl	// the caller removes the parameters
 		push de
 		ex de,hl
-		ld (hl),d
+		ld (hl),e	// LSB first
 		inc hl
-		ld (hl),e
+		ld (hl),d
 		inc hl
 		ex de,hl
 		pop hl
@@ -278,6 +280,8 @@ __NAKED void Mem_FastSet(u8 val, void* dest, u16 size)
 		or a,c
 		jp z,mem_fastfill_end
 		dec bc
+		ld a,b	// DEC BC does not change the flags
+		or a,c
 		jp z,mem_fastfill_end
 #else
 		dec bc
@@ -380,10 +384,11 @@ void Mem_DynamicMerge()
 		MemChunkHeader* nextChunk = chunk->Next;
 		if ((nextChunk != NULL) && (chunk->Size & MEM_CHUNK_FREE) && (nextChunk->Size & MEM_CHUNK_FREE))
 		{
-			chunk->Size += nextChunk->Size + sizeof(MemChunkHeader);
-			chunk->Next = nextChunk->Next;
+			chunk->Size += (nextChunk->Size & ~MEM_CHUNK_FREE) + sizeof(MemChunkHeader);
+			chunk->Next = nextChunk->Next; // Stay on this chunk, to merge the following free ones too
 		}
-		chunk = chunk->Next;
+		else
+			chunk = nextChunk;
 	}
 }
 

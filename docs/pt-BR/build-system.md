@@ -56,7 +56,7 @@ atendem cada máquina citada, com a escolha durante a execução.
 | `MAINSEGS` | o do mapper | segmentos do programa principal |
 | `SEGMENTS` | `NAME` | nome base dos fontes de segmento |
 | `RAWFILES` | | `segmento:arquivo ...` |
-| `BANKEDCALL` | `0` | `1` inclui as rotinas `set_bank` e `get_bank`, para assembly |
+| `BANKEDCALL` | `0` | `1` inclui as rotinas `set_bank` e `get_bank`, para assembly (segmentos 0 a 255) |
 
 ### Boot e interrupções
 

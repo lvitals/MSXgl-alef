@@ -118,6 +118,15 @@ TriloSCC_Update();                  // prepara o próximo
 Com `TARGET = ROM_KONAMI_SCC` o chip está no seu próprio cartucho. O exemplo
 completo é o `s_trilo`.
 
+## VGM e lVGM
+
+`VGM_Pause` e `LVGM_Pause` silenciam os chips, e `VGM_Resume` e `LVGM_Resume`
+continuam de onde a música parou. Depois de `VGM_Stop` ou `LVGM_Stop`, retomar
+recomeça a música do início.
+
+A callback de notificação do lVGM devolve `TRUE` para seguir, ou `FALSE` quando mudou
+o ponteiro de reprodução com `LVGM_SetPointer`. Veja `s_lvgm`.
+
 ## PSG direto
 
 Para efeitos simples, sem player:

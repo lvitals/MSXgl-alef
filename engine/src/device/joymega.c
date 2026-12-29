@@ -197,6 +197,7 @@ __NAKED u16 JoyMega_Read6(enum INPUT_PORT port)
 		ex de,hl
 		ret	// return DE
 	jm6_detect_failed:
+		INPUT_EI
 		ld d,0	// Reset D
 		ex de,hl
 		ret	// Return DE (in 3-butons mode)
