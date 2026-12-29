@@ -36,16 +36,21 @@ typedef void (*ToVRAM)(const void* source, u16 low, u8 high);
 INCLUDE_BIN(g_Data,        "../../samples/content/zip/data10.bin");
 #else
 INCLUDE_BIN(g_Data,        "runs.bin");
-// The packed data, made by the Makefile in the folder of the variant
+#endif
+
+// The data packed by the Makefile, in the folder of the variant
 #include "asm.h"
 #define INCLUDE_PACKED(label, file)	__asm__(".section .rodata\n.globl " #label "\n" #label ":\n\t.incbin \"" ASM_STR(DATA_DIR) "/" file "\"\n.text\n"); \
 									extern const u8 label[]
-INCLUDE_PACKED(g_RLE0,     "runs.rl0");
-INCLUDE_PACKED(g_RLE4,     "runs.rl4");
-INCLUDE_PACKED(g_RLE8,     "runs.rl8");
-INCLUDE_PACKED(g_RLEp,     "runs.rlep");
-#endif
-#if (TEST_PLE)
+#if (TEST_MSXZIP && TEST_PLE)
+INCLUDE_PACKED(g_Pletter,  "data.pletter");
+#elif (TEST_MSXZIP && TEST_BIT)
+INCLUDE_PACKED(g_Bitbuster, "data.bitbuster");
+INCLUDE_PACKED(g_Bitbuster2, "data.bitbuster2");
+#elif (TEST_MSXZIP && TEST_LZ)
+INCLUDE_PACKED(g_LZ48,     "data.lz48");
+INCLUDE_PACKED(g_ZX0,      "data.zx0");
+#elif (TEST_PLE)
 INCLUDE_BIN(g_Pletter,     "../../samples/content/zip/data10.pl5");
 #elif (TEST_BIT)
 INCLUDE_BIN(g_Bitbuster,   "../../samples/content/zip/data10.pck");
@@ -53,6 +58,16 @@ INCLUDE_BIN(g_Bitbuster2,  "../../samples/content/zip/data10.bb2");
 #elif (TEST_LZ)
 INCLUDE_BIN(g_LZ48,        "../../samples/content/zip/data10.z48");
 INCLUDE_BIN(g_ZX0,         "../../samples/content/zip/data10.zx0");
+#else
+INCLUDE_PACKED(g_RLE0,     "runs.rl0");
+INCLUDE_PACKED(g_RLE4,     "runs.rl4");
+INCLUDE_PACKED(g_RLE8,     "runs.rl8");
+INCLUDE_PACKED(g_RLEp,     "runs.rlep");
+#endif
+#if (TEST_BIT)
+// The end of the data above
+__asm__(".section .rodata\n.globl g_DataEnd\ng_DataEnd:\n.text\n");
+extern const u8 g_DataEnd[];
 #endif
 
 u8 g_RAM[DATA_SIZE + 1];
@@ -245,7 +260,7 @@ u8 Test_16K()
 }
 
 // Bitbuster 2 data of two blocks: the same one twice
-#define BB2_SIZE					3197
+#define BB2_SIZE					(u16)(g_DataEnd - g_Bitbuster2)
 
 u8 Test_Blocks()
 {

@@ -366,10 +366,9 @@ __NAKED void V9_SetWriteAddress(u32 addr)
 	__asm
 		ld iy,0
 		add iy,sp
-		ld l,(iy+2)
-		ld h,(iy+3)
-		ld e,(iy+4)
-		ld d,(iy+5)
+		ld e,(iy+2)	// bits 0-7
+		ld d,(iy+3)	// bits 8-15
+		ld l,(iy+4)	// bits 16-18
 	v9_set_write_addr:	// -cc-
 		xor a	// 5
 		V9_DI
@@ -390,10 +389,9 @@ __NAKED void V9_SetReadAddress(u32 addr)
 	__asm
 		ld iy,0
 		add iy,sp
-		ld l,(iy+2)
-		ld h,(iy+3)
-		ld e,(iy+4)
-		ld d,(iy+5)
+		ld e,(iy+2)	// bits 0-7
+		ld d,(iy+3)	// bits 8-15
+		ld l,(iy+4)	// bits 16-18
 	v9_set_read_addr:	// -cc-
 		ld a,3	// 8
 		V9_DI

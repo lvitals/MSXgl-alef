@@ -40,7 +40,28 @@ support each machine named, choosing at run time.
 | `DEBUG` | `0` | `1` also writes `NAME.elf` for gdb; the program is identical |
 | `OPTIONS` | | engine options, `NAME=value ...`, without spaces in a value |
 | `LIBSRC` | | directory of the engine sources: compiles the `MODULES` with your `OPTIONS` and `OPTIM` |
+| `ADDLIBS` | | [libraries](#libraries) of your own to link |
 | `UNITY` | `0` | `1` with `LIBSRC`: engine and program compiled as a single unit, which is smaller |
+
+### Libraries
+
+`TARGET = LIB` makes `build/lib<NAME>.a` from `SRCS`, for code shared by several
+programs:
+
+```make
+NAME    = boxes
+SRCS    = boxes.c boxes_asm.asm
+MACHINE = 1
+TARGET  = LIB
+LIBFOR  = ROM_32K
+include $(MSXGL)/msxgl.mk
+```
+
+A program links it with `ADDLIBS = ../boxes/build/libboxes.a`, and takes from it
+only the objects that it uses. The engine is not in the library: the program lists
+in `MODULES` the ones that the library calls. `LIBFOR` is a format of these
+programs, for the headers that depend on it; `MACHINE` and `OPTIONS` must be the
+same on both sides. `projects/tests/library` is an example.
 
 ### Video
 
@@ -145,6 +166,8 @@ Options worth knowing:
 | `PSG_ACCESS` | `PSG_INDIRECT` | buffer sent by `PSG_Apply()`, or direct |
 | `PSG_CHIP` | `PSG_INTERNAL` | sum of the PSG to use, see [several PSG](audio.md#several-psg) |
 | `AKY_USE_SFX` | `FALSE` | sound effects in the Arkos AKY players |
+| `LIGHTGUN_DRIVER` | all | the light guns to support |
+| `LIGHTGUN_FRAME_DURATION`, `LIGHTGUN_FRAME_LATENCY` | 2, 4 | detection of the Phenix, in frames |
 | `VGM_USE_*`, `LVGM_USE_*` | common chips | chips of the VGM and lVGM players |
 | `AYFX_BUFFER` | `AYFX_BUFFER_PT3` | where the effects are written |
 | `ARKOS_BUFFER_ADDR` | by machine | variables of the Arkos players |
@@ -191,9 +214,9 @@ make MACHINE=2 VIDEO_FREQ=50HZ BUILD=build/pal
 |---|---|
 | `msxtool` | the build's file work: `mkdir`, `rm`, `cp`, `ar`, `size`, `newer`, `rawid` |
 | `msxdsk` | FAT12 disk image: `msxdsk -o out.dsk [-size 720\|360] [-boot file] [-n NAME] files...` |
-| `msximg` | PNG to C tables ([Assets](assets.md#images-msximg)) |
+| `msximg` | PNG to C tables or raw files, for every screen mode ([Assets](assets.md#images-msximg)) |
 | `msxloc` | texts to C tables ([Assets](assets.md#localization-msxloc)) |
-| `msxzip` | RLE packer ([Assets](assets.md#compression)) |
+| `msxzip` | packer: ZX0, Pletter, Bitbuster, LZ48 and RLE ([Assets](assets.md#compression)) |
 
 They are C99 programs with no dependencies.
 

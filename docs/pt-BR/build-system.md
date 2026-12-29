@@ -40,7 +40,28 @@ atendem cada máquina citada, com a escolha durante a execução.
 | `DEBUG` | `0` | `1` grava também o `NAME.elf` para o gdb; o programa sai idêntico |
 | `OPTIONS` | | opções do engine, `NOME=valor ...`, sem espaços no valor |
 | `LIBSRC` | | diretório dos fontes do engine: compila os `MODULES` com as suas `OPTIONS` e `OPTIM` |
+| `ADDLIBS` | | [bibliotecas](#bibliotecas) suas para ligar |
 | `UNITY` | `0` | `1` com `LIBSRC`: engine e programa compilados numa unidade só, menor |
+
+### Bibliotecas
+
+`TARGET = LIB` gera `build/lib<NAME>.a` a partir de `SRCS`, para código usado por
+vários programas:
+
+```make
+NAME    = boxes
+SRCS    = boxes.c boxes_asm.asm
+MACHINE = 1
+TARGET  = LIB
+LIBFOR  = ROM_32K
+include $(MSXGL)/msxgl.mk
+```
+
+Um programa a liga com `ADDLIBS = ../boxes/build/libboxes.a`, e recebe dela só os
+objetos que usa. O engine não está na biblioteca: o programa lista em `MODULES` os
+módulos que ela chama. `LIBFOR` é um formato desses programas, para os cabeçalhos
+que dependem dele; `MACHINE` e `OPTIONS` precisam ser iguais dos dois lados.
+`projects/tests/library` é um exemplo.
 
 ### Vídeo
 
@@ -145,6 +166,8 @@ Opções que vale conhecer:
 | `PSG_ACCESS` | `PSG_INDIRECT` | buffer enviado por `PSG_Apply()`, ou direto |
 | `PSG_CHIP` | `PSG_INTERNAL` | soma dos PSGs a usar, veja [vários PSGs](audio.md#vários-psgs) |
 | `AKY_USE_SFX` | `FALSE` | efeitos sonoros nos players Arkos AKY |
+| `LIGHTGUN_DRIVER` | todas | as pistolas de luz aceitas |
+| `LIGHTGUN_FRAME_DURATION`, `LIGHTGUN_FRAME_LATENCY` | 2, 4 | detecção da Phenix, em quadros |
 | `VGM_USE_*`, `LVGM_USE_*` | chips comuns | chips dos players VGM e lVGM |
 | `AYFX_BUFFER` | `AYFX_BUFFER_PT3` | onde os efeitos são escritos |
 | `ARKOS_BUFFER_ADDR` | por máquina | variáveis dos players Arkos |
@@ -191,9 +214,9 @@ make MACHINE=2 VIDEO_FREQ=50HZ BUILD=build/pal
 |---|---|
 | `msxtool` | o trabalho com arquivos do build: `mkdir`, `rm`, `cp`, `ar`, `size`, `newer`, `rawid` |
 | `msxdsk` | imagem de disco FAT12: `msxdsk -o out.dsk [-size 720\|360] [-boot arquivo] [-n NOME] arquivos...` |
-| `msximg` | PNG para tabelas C ([Recursos](assets.md#imagens-msximg)) |
+| `msximg` | PNG para tabelas C ou arquivos binários, em todo modo de tela ([Recursos](assets.md#imagens-msximg)) |
 | `msxloc` | textos para tabelas C ([Recursos](assets.md#localização-msxloc)) |
-| `msxzip` | compressor RLE ([Recursos](assets.md#compressão)) |
+| `msxzip` | compressor: ZX0, Pletter, Bitbuster, LZ48 e RLE ([Recursos](assets.md#compressão)) |
 
 São programas C99 sem dependências.
 

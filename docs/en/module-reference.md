@@ -61,7 +61,7 @@ Headers without a module: `core.h` (types `u8`, `i16`..., macros), `color.h`,
 | `device/joymega` | Mega Drive pads | `JoyMega_Read3`, `JoyMega_Read6` |
 | `device/ninjatap` | up to 8 players | `NTap_Update`, `NTap_IsPressed` |
 | `device/paddle` | paddle | `Paddle_Update`, `Paddle_GetAngle` |
-| `device/lightgun` | light guns | `LightGun_Read` |
+| `device/lightgun` | light guns: ASCII, Gun-Stick, Phenix | `LightGun_Read`, `LightGun_Phenix_Update`, `LightGun_Phenix_Calibrate` |
 | `device/jsx` | analog controllers | `JSX_Detect`, `JSX_Read` |
 | `device/msx-hid` | device identification | `HID_Detect` |
 | `device/printer` | printer | `Printer_SendString` |

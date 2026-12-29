@@ -47,7 +47,8 @@ Good starting points:
 | `s_jmega` | Mega Drive joypad (JoyMega) | MSX1 | `ROM_32K` |
 | `s_joystk` | joystick | MSX1 | `ROM_32K` |
 | `s_keybrd` | keyboard | MSX1 | `ROM_32K` |
-| `s_lgun` | light gun | MSX1 | `ROM_48K_ISR` |
+| `s_image` | PNG made by `msximg` for SCREEN 2, 3, 5 and 12, packed with ZX0 and in segments | MSX2+ | `ROM_ASCII16` |
+| `s_lgun` | light guns, with the calibration of the Phenix (K) | MSX2 | `ROM_48K_ISR` |
 | `s_loc` | texts in several languages | MSX1 | `ROM_32K` |
 | `s_lpt` | printer | MSX1 | `ROM_32K` |
 | `s_lvgm` | lVGM player under MSX-DOS 2 | MSX1 | `DOS2` |
@@ -102,6 +103,8 @@ Good starting points:
 | `projects/tests/video_frequency` | diagnosis of `VIDEO_FREQ` |
 | `projects/tests/regression` | automated tests of the engine, OK or FAIL on the screen; two variants of the options |
 | `projects/tests/features` | the same for the features added after MSXgl 1.5.3 |
-| `projects/tests/compress` | the unpackers, to RAM and to VRAM, with the limits of 16 and 64 KB; ten variants: formats and MSX1 or MSX2 |
+| `projects/tests/compress` | the unpackers, to RAM and to VRAM, with the limits of 16 and 64 KB; sixteen variants: formats, data of `msxzip` or of the original packers, and MSX1 or MSX2 |
 | `projects/tests/mapper` | 16-bit mappers: segments above 255 and `set_bank` |
 | `projects/tests/sound` | several PSG, sound chips, VGM and lVGM players; six variants of the options. The tests of a chip that is not there show SKIP |
+| `projects/tests/device` | light guns, with their signals and a slow display simulated; V9990 addresses, with a GFX9000 |
+| `projects/tests/library` | a library of your own (`TARGET = LIB`) and a program that links it |

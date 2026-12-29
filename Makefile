@@ -51,6 +51,8 @@ projects: sdk
 	cd projects/tests/compress && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/mapper && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/sound && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
+	cd projects/tests/device && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
+	cd projects/tests/library && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 
 sdk: files libs
 
@@ -90,14 +92,17 @@ $(SDK)/bin/msxtool: $(MSXTOOL)
 $(SDK)/bin/msxdsk: tools/msxdsk/msxdsk.c $(SDK)/bin/msxtool
 	$(ALEFC) -o $@ tools/msxdsk/msxdsk.c
 
-$(SDK)/bin/msximg: tools/msximg/msximg.c $(SDK)/bin/msxtool
-	$(ALEFC) -o $@ tools/msximg/msximg.c
+# the packers of msximg and msxzip
+PACK = tools/common/pack.c tools/common/pack.h
+
+$(SDK)/bin/msximg: tools/msximg/msximg.c $(PACK) $(SDK)/bin/msxtool
+	$(ALEFC) -o $@ tools/msximg/msximg.c tools/common/pack.c
 
 $(SDK)/bin/msxloc: tools/msxloc/msxloc.c tools/msxloc/charmap.h $(SDK)/bin/msxtool
 	$(ALEFC) -o $@ tools/msxloc/msxloc.c
 
-$(SDK)/bin/msxzip: tools/msxzip/msxzip.c $(SDK)/bin/msxtool
-	$(ALEFC) -o $@ tools/msxzip/msxzip.c
+$(SDK)/bin/msxzip: tools/msxzip/msxzip.c $(PACK) $(SDK)/bin/msxtool
+	$(ALEFC) -o $@ tools/msxzip/msxzip.c tools/common/pack.c
 
 install: sdk
 	@[ -n "$(PREFIX)" ] || { echo "$(ALEFC) not found: give ALEFC=/path/alefc or PREFIX=dir"; exit 1; }
@@ -118,4 +123,5 @@ clean: $(MSXTOOL)
 		projects/samples/build projects/tests/video_frequency/build \
 		projects/tests/regression/build projects/tests/features/build \
 		projects/tests/compress/build projects/tests/mapper/build \
-		projects/tests/sound/build build $(MSXTOOL)
+		projects/tests/sound/build projects/tests/device/build \
+		projects/tests/library/build projects/tests/library/lib/build build $(MSXTOOL)

@@ -46,6 +46,7 @@ VDP.
 | `BIN_DISK`, `BIN_TAPE` | 0x8000 | após o código | para `BLOAD"...",R` |
 | `BIN_USR` | 0xC000 | após o código | rotina `USR` do BASIC |
 | `RAW` | `CODEADDR` | após o código | um driver; `CODEADDR` é obrigatório |
+| `LIB` | | | não é um programa: uma [biblioteca](build-system.md#bibliotecas) para outros |
 
 `ROM_POPOLON` usa o modo de mapper de 16 bits das edições Game e Developer do
 cartucho, até 16 MB. Para uma ROM de até 2 MB, use `ROM_KONAMI_SCC`, que funciona em

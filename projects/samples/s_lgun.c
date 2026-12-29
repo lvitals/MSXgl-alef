@@ -3,7 +3,7 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▄▀▀ █  │  ▀█▄  ▄▀██ ▄█▄█ ██▀▄ ██  ▄███
 // █  █ █  ▀▀  ▄█  █  █ ▀▄█ █▄ │  ▄▄█▀ ▀▄██ ██ █ ██▀  ▀█▄ ▀█▄▄
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀────────┘                 ▀▀
-//  Hello world sample
+//  Light gun sample
 //─────────────────────────────────────────────────────────────────────────────
 
 #include "msxgl.h"
@@ -22,30 +22,20 @@
 #define LAYOUT_SHOW_ADDR			0x1800
 #define LAYOUT_HIDE_ADDR			0x1C00
 
-#define COLOR_HIDE					COLOR_BLACK
 #define LOG_COUNT_MAX				10
 #define CLEAR_FRAME					2
 #define DETECT_FRAME				2
 #define INPUT_WAIT					10
+#define HIT_COUNT					24//15
 
-// Lightgun driver ID
-enum LGUN_DRIVER_ID
+// Light gun driver ID
+enum LIGHTGUN_DRIVER_ID
 {
-	LGUN_DRIVER_ASCII = 0,
-	LGUN_DRIVER_GUNSTICK,
-	LGUN_DRIVER_PHENIX,
+	LIGHTGUN_DRIVER_ASCII = 0,
+	LIGHTGUN_DRIVER_GUNSTICK,
+	LIGHTGUN_DRIVER_PHENIX,
 //.....................................
-	LGUN_DRIVER_MAX,
-};
-
-// Program state
-enum STATE_ID
-{
-	STATE_INFO = 0,
-	STATE_BLACK,
-	STATE_DETECT,
-//.....................................
-	STATE_MAX,
+	LIGHTGUN_DRIVER_MAX,
 };
 
 //=============================================================================
@@ -62,7 +52,8 @@ enum STATE_ID
 const u8 g_ChrAnim[] = { '|', '\\', '-', '/' };
 
 // Sinus table (64 samples)
-const u8 g_Sinus64[] = {
+const u8 g_Sinus64[] =
+{
 	0x00, 0x02, 0x03, 0x05, 0x06, 0x08, 0x09, 0x0A, 
 	0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x0F, 0x10, 0x10, 
 	0x10, 0x10, 0x10, 0x0F, 0x0F, 0x0E, 0x0D, 0x0C, 
@@ -73,12 +64,13 @@ const u8 g_Sinus64[] = {
 	0xF5, 0xF6, 0xF7, 0xF8, 0xFA, 0xFB, 0xFD, 0xFE, 
 };
 
-const u8 g_SpriteColor[2][2] = {
+const u8 g_SpriteColor[2][2] =
+{
 	{ COLOR_LIGHT_GREEN, COLOR_DARK_GREEN },
 	{ COLOR_LIGHT_RED, COLOR_DARK_RED }
 };
 
-const u8 g_BGColorTab[] = { COLOR_DARK_BLUE, COLOR_LIGHT_BLUE, COLOR_CYAN, COLOR_WHITE, COLOR_BLACK };
+const u8 g_BGColorTab[] = { COLOR_DARK_BLUE, COLOR_LIGHT_BLUE, COLOR_CYAN, COLOR_BLACK };
 
 void InitInfo();
 void UpdateInfo();
@@ -91,43 +83,37 @@ const FSM_State g_StateInfo   = { 0, InitInfo,   UpdateInfo,   NULL };
 const FSM_State g_StateClear  = { 0, InitClear,  UpdateClear,  NULL };
 const FSM_State g_StateDetect = { 0, InitDetect, UpdateDetect, NULL };
 
+void LightGunEvent(u8 event);
+
 //=============================================================================
 // MEMORY DATA
 //=============================================================================
 
+// Render
 bool g_VBlank = FALSE;
 u16  g_Frame = 0;
-
-u8   g_SpritData[8 * 4];
-
-u8   g_SpritePosX;
-u8   g_SpritePosY;
-
-u8   g_Driver = LGUN_DRIVER_PHENIX;
+// Driver
+u8   g_Driver = LIGHTGUN_DRIVER_PHENIX;
 u8   g_Port = 0;
-
-bool g_Hide = FALSE;
-
+// Sprite
+u8   g_SpritData[8 * 4];
+u8   g_SpritePosX;
+u8   g_SpritePosY; 
+u8   g_SpritePattern; 
 u16  g_FrameCount = 0;
+bool g_Moving = FALSE;
 u16  g_MoveCount = 160 * 2;
-bool g_Move = FALSE;
-
+// Light gun
+u8   g_JoyData = 0;
+bool g_JoyTrig = FALSE;
 u8   g_LogCount = 0;
-
-u8   g_Joy = 0;
-bool g_Trig = FALSE;
-bool g_TrigPrev = FALSE;
-u8   g_Light = 0;
-
-u8   g_KeyWait = 0;
-
-u8   g_ClearFrame;
-u8   g_DetectFrame;
-
+// Gameplay
+bool g_Hide = FALSE;
 bool g_ColorTest = FALSE;
 u8   g_HitCounter = 0;
 u8   g_ColorNum = 0;
-
+u8   g_FrameDuration = 2;
+u8   g_FrameLatency = 4;
 
 //=============================================================================
 // FUNCTIONS
@@ -138,71 +124,87 @@ u8   g_ColorNum = 0;
 void UpdatePosition()
 {
 	g_SpritePosX = g_MoveCount++ / 2;
-	g_SpritePosY = 128 + 2 * g_Sinus64[(g_MoveCount / 2) & 0x3F];
+	g_SpritePosY = 96 + 2 * g_Sinus64[(g_MoveCount / 2) & 0x3F];
+	VDP_SetHBlankLine(g_SpritePosY + 31);
 }
 
 //-----------------------------------------------------------------------------
 // Update sprite attributes
 void UpdateSprite()
 {
-	u8 frame = (g_MoveCount / 8) % 6;
+	g_SpritePattern = ((g_MoveCount / 8) % 6) * 4;
 	const u8* color = g_SpriteColor[g_HitCounter ? 1 : 0];
-	VDP_SetSpriteSM1(0, g_SpritePosX, g_SpritePosY, (frame * 4) + 0, color[0]);
-	VDP_SetSpriteSM1(1, g_SpritePosX, g_SpritePosY, (frame * 4) + 24, color[1]);
+	VDP_SetSpriteSM1(0, g_SpritePosX, g_SpritePosY, g_SpritePattern + 0, color[0]);
+	VDP_SetSpriteSM1(1, g_SpritePosX, g_SpritePosY, g_SpritePattern + 24, color[1]);
 }
 
 //-----------------------------------------------------------------------------
-//
-void UpdateLightgun()
+// Update lightgun data
+void UpdateLightGun()
 {
+	if (g_Driver == LIGHTGUN_DRIVER_PHENIX)
+	{
+		LightGun_Phenix_Update();
+		g_JoyData = LightGun_Phenix_GetRaw();
+	}
+
 	// Update text
-	if (g_Driver == LGUN_DRIVER_PHENIX)
-		g_Joy = Lightgun_Phenix_GetRaw();
-	else
-		g_Joy = LightGun_Read((g_Port == 0) ? JOY_PORT_1 : JOY_PORT_2);
+	Print_DrawBin8At(1, 5, g_JoyData);
+	Print_DrawHex8At(10, 5, g_JoyData);
 
-	Print_DrawBin8At(1, 5, g_Joy);
-	Print_DrawHex8At(10, 5, g_Joy);
-
-	g_TrigPrev = g_Trig;
-	g_Trig = FALSE;
-	g_Light = 0;
+	bool trig = FALSE;
+	bool light = 0;
+	u8 value = 0;
 	switch (g_Driver)
 	{
-	case LGUN_DRIVER_ASCII:
-		g_Trig = LightGun_ASCII_GetTrigger(g_Joy);
-		g_Light = LightGun_ASCII_GetLight(g_Joy);
+	case LIGHTGUN_DRIVER_ASCII:
+		trig = LightGun_ASCII_GetTrigger(g_JoyData);
+		light = LightGun_ASCII_GetLight(g_JoyData);
 		break;
-	case LGUN_DRIVER_GUNSTICK:
-		g_Trig = LightGun_GunStick_GetTrigger(g_Joy);
-		g_Light = LightGun_GunStick_GetLight(g_Joy);
+
+	case LIGHTGUN_DRIVER_GUNSTICK:
+		trig = LightGun_GunStick_GetTrigger(g_JoyData);
+		light = LightGun_GunStick_GetLight(g_JoyData);
 		break;
-	case LGUN_DRIVER_PHENIX:
-		g_Trig = LightGun_Phenix_GetTriggerB();
-		g_Light = LightGun_Phenix_GetLight();
-		// g_Trig = LightGun_Phenix_GetTriggerA(g_Joy);
-		// g_Light = LightGun_Phenix_GetLight(g_Joy);
-		// Print_DrawCharAt(12, 8, LightGun_Phenix_GetTriggerB(g_Joy) ? 0x0C : 0x0B);
+
+	case LIGHTGUN_DRIVER_PHENIX:
+		trig = LightGun_Phenix_GetTriggerB();
+		light = LightGun_Phenix_GetLight();
+		value = LightGun_Phenix_GetLightValue();
 		break;
 	}
-	Print_DrawCharAt(10, 8, g_Trig ? 0x0C : 0x0B);
-	Print_DrawCharAt(10, 9, g_Light ? 0x0C : 0x0B);
-	Print_DrawHex8At(12, 9, g_Light);
+	Print_DrawCharAt(10, 8, trig ? 0x0C : 0x0B);
+	Print_DrawCharAt(10, 9, light ? 0x0C : 0x0B);
+	if (g_Driver == LIGHTGUN_DRIVER_PHENIX)
+	{
+		Print_DrawHex8At(12, 9, value);
+		Print_DrawIntAt(27, 7, g_FrameDuration);
+		Print_DrawIntAt(30, 7, g_FrameLatency);
+	}
+
+	if (g_Driver != LIGHTGUN_DRIVER_PHENIX)
+	{
+		if (trig && !g_JoyTrig)
+		{
+			g_JoyTrig = trig;
+			LightGunEvent(LIGHTGUN_EVENT_DETECT);
+		}
+	}
 
 	if (g_LogCount)
 	{
 		u8 y = 12 + LOG_COUNT_MAX - g_LogCount;
-		Print_DrawBin8At(1, y, g_Joy);
-		Print_DrawHex8At(10, y, g_Joy);
-		if (g_Driver == LGUN_DRIVER_PHENIX)
+		Print_DrawBin8At(1, y, g_JoyData);
+		Print_DrawHex8At(10, y, g_JoyData);
+		if (g_Driver == LIGHTGUN_DRIVER_PHENIX)
 		{
 			c8 chr = 'x';
-			switch (Lightgun_Phenix_GetState())
+			switch (LightGun_Phenix_GetState())
 			{
-			case LGUN_STATE_DETECT:	chr = 'D'; break;
-			case LGUN_STATE_BLACK:	chr = 'B'; break;
-			case LGUN_STATE_WHITE:	chr = 'W'; break;
-			case LGUN_STATE_HIT:	chr = 'H'; break;
+			case LIGHTGUN_STATE_DETECT:	chr = 'D'; break;
+			case LIGHTGUN_STATE_BLACK:	chr = 'B'; break;
+			case LIGHTGUN_STATE_WHITE:	chr = 'W'; break;
+			case LIGHTGUN_STATE_HIT:	chr = 'H'; break;
 			}
 			Print_DrawCharAt(15, y, chr);
 		}
@@ -212,7 +214,6 @@ void UpdateLightgun()
 	if (g_HitCounter)
 		g_HitCounter--;
 }
-
 
 //-----------------------------------------------------------------------------
 // Diplay information page
@@ -231,14 +232,14 @@ void DiplayPage()
 
 	switch (g_Driver)
 	{
-	case LGUN_DRIVER_ASCII:
-		Print_DrawTextAt(0, 7, "DRIVER: ASCII");
+	case LIGHTGUN_DRIVER_ASCII:
+		Print_DrawTextAt(0, 7, "DRIVER: ASCII Plus-X Terminator");
 		break;
-	case LGUN_DRIVER_GUNSTICK:
-		Print_DrawTextAt(0, 7, "DRIVER: Gun-Stick");
+	case LIGHTGUN_DRIVER_GUNSTICK:
+		Print_DrawTextAt(0, 7, "DRIVER: MHT Gun-Stick");
 		break;
-	case LGUN_DRIVER_PHENIX:
-		Print_DrawTextAt(0, 7, "DRIVER: Phenix");
+	case LIGHTGUN_DRIVER_PHENIX:
+		Print_DrawTextAt(0, 7, "DRIVER: Phenix Laser Gun (D_|L_)");
 		break;
 	}
 	Print_DrawTextAt(1, 8, "Triggers");
@@ -252,11 +253,219 @@ void DiplayPage()
 }
 
 //-----------------------------------------------------------------------------
-// Interrupt handler
+// Initialize information state
+void InitInfo()
+{
+	VDP_EnableDisplay(TRUE);
+	VDP_SetColor(g_BGColorTab[g_ColorNum]);
+	VDP_RegWrite(2, g_Hide ? (u8)(LAYOUT_HIDE_ADDR >> 10) : (u8)(LAYOUT_SHOW_ADDR >> 10));
+
+	UpdateSprite();
+}
+
+//-----------------------------------------------------------------------------
+// Update information state
+void UpdateInfo()
+{
+	// Sign of life
+	Print_DrawCharAt(31, 0, g_ChrAnim[g_FrameCount++ & 0x03]);
+
+	// Handle input
+	if (Keyboard_IsKeyPushed(KEY_D))
+	{
+		g_Driver++;
+		if (g_Driver == LIGHTGUN_DRIVER_MAX)
+			g_Driver = LIGHTGUN_DRIVER_ASCII;
+		DiplayPage();
+	}
+	if (Keyboard_IsKeyPushed(KEY_P))
+	{
+		g_Port = 1 - g_Port; 
+		DiplayPage();
+	}
+	if (Keyboard_IsKeyPushed(KEY_M))
+	{
+		g_Moving = !g_Moving;
+	}
+	if (Keyboard_IsKeyPushed(KEY_H))
+	{
+		TOGGLE(g_Hide);
+		VDP_RegWrite(2, g_Hide ? (u8)(LAYOUT_HIDE_ADDR >> 10) : (u8)(LAYOUT_SHOW_ADDR >> 10));
+	}
+	if (Keyboard_IsKeyPushed(KEY_C))
+	{
+		g_ColorNum++;
+		g_ColorNum %= numberof(g_BGColorTab);
+		VDP_SetColor(g_BGColorTab[g_ColorNum]);
+		DiplayPage();
+	}
+	if (Keyboard_IsKeyPushed(KEY_T))
+	{
+		TOGGLE(g_ColorTest);
+		if (g_ColorTest)
+		{
+			VDP_SetSpriteSM1(2, 125, 16,      48, COLOR_WHITE);
+			VDP_SetSpriteSM1(3, 157, 16,      48, COLOR_WHITE);
+			VDP_SetSpriteSM1(4, 125, 16 + 32, 48, COLOR_WHITE);
+			VDP_SetSpriteSM1(5, 157, 16 + 32, 48, COLOR_WHITE);
+			VDP_SetSpriteSM1(6, 189, 16,      48, COLOR_BLACK);
+			VDP_SetSpriteSM1(7, 221, 16,      48, COLOR_BLACK);
+			VDP_SetSpriteSM1(8, 189, 16 + 32, 48, COLOR_BLACK);
+			VDP_SetSpriteSM1(9, 221, 16 + 32, 48, COLOR_BLACK);
+		}
+		else
+		{
+			VDP_HideSpriteFrom(2);
+		}
+	}
+
+	if (Keyboard_IsKeyPushed(KEY_K))
+	{
+		LightGun_Phenix_Calibrate();
+		g_FrameDuration = LightGun_GetFrameDuration();
+		g_FrameLatency = LightGun_GetFrameLatency();
+		DiplayPage();
+	}
+	if (Keyboard_IsKeyPushed(KEY_UP) && (g_FrameDuration < 9))
+	{
+		g_FrameDuration++;
+		LightGun_SetFrameDuration(g_FrameDuration);
+		DiplayPage();
+	}
+	else if (Keyboard_IsKeyPushed(KEY_DOWN) && (g_FrameDuration > 1))
+	{
+		g_FrameDuration--;
+		LightGun_SetFrameDuration(g_FrameDuration);
+		DiplayPage();
+	}
+
+	if (Keyboard_IsKeyPushed(KEY_RIGHT) && (g_FrameLatency < 9))
+	{
+		g_FrameLatency++;
+		LightGun_SetFrameLatency(g_FrameLatency);
+		DiplayPage();
+	}
+	else if (Keyboard_IsKeyPushed(KEY_LEFT) && (g_FrameLatency > 0))
+	{
+		g_FrameLatency--;
+		LightGun_SetFrameLatency(g_FrameLatency);
+		DiplayPage();
+	}
+
+	// Update sprite
+	if (g_Moving && !g_HitCounter)
+		UpdatePosition();
+	UpdateSprite();
+}
+
+//-----------------------------------------------------------------------------
+// Initialize clear state
+void InitClear()
+{
+	VDP_SetColor(COLOR_BLACK);
+	VDP_EnableDisplay(FALSE);
+	u8 y = 12 + LOG_COUNT_MAX - g_LogCount;
+	Print_DrawCharAt(13, y, 'B');
+}
+
+//-----------------------------------------------------------------------------
+// Update clear state
+void UpdateClear()
+{
+}
+
+//-----------------------------------------------------------------------------
+// Initialize detect state
+void InitDetect()
+{
+	VDP_EnableDisplay(TRUE);
+	VDP_SetColor(COLOR_BLACK);
+	VDP_RegWrite(2,(u8)(LAYOUT_HIDE_ADDR >> 10));
+	VDP_SetSpriteSM1(0, g_SpritePosX, g_SpritePosY, g_SpritePattern, COLOR_WHITE);
+	VDP_SetSpriteSM1(1, g_SpritePosX, g_SpritePosY, g_SpritePattern + 24, COLOR_WHITE);
+
+	u8 y = 12 + LOG_COUNT_MAX - g_LogCount;
+	Print_DrawCharAt(13, y, 'W');
+}
+
+//-----------------------------------------------------------------------------
+// Update detect state
+void UpdateDetect()
+{
+}
+
+//-----------------------------------------------------------------------------
+// Light gun event handler
+void LightGunEvent(u8 event)
+{
+	switch (event)
+	{
+	// Program must display a black screen
+	case LIGHTGUN_EVENT_REF1:
+		g_LogCount = LOG_COUNT_MAX;
+	case LIGHTGUN_EVENT_REF2:
+		FSM_SetState(&g_StateClear);
+		break;
+	
+	// Program must display a color square where target is located
+	case LIGHTGUN_EVENT_DETECT:
+		FSM_SetState(&g_StateDetect);
+		break;
+	
+	// Program can return to default display
+	case LIGHTGUN_EVENT_GAME:
+		FSM_SetState(&g_StateInfo);
+		break;
+	
+	// Hit occurs
+	case LIGHTGUN_EVENT_HIT:
+		Print_DrawCharAt(31, 23, 'H');
+		g_HitCounter = HIT_COUNT;
+		break;
+
+	// Calibration black frame
+	case LIGHTGUN_EVENT_CALIB_BLACK:
+		VDP_SetColor(COLOR_BLACK);
+		VDP_EnableDisplay(FALSE);
+		break;
+
+	// Calibration white frame
+	case LIGHTGUN_EVENT_CALIB_WHITE:
+		VDP_SetColor(COLOR_WHITE);
+		VDP_EnableDisplay(FALSE);
+		break;
+	}
+}
+
+//-----------------------------------------------------------------------------
+// VBlank interrupt handler
 void VDP_InterruptHandler()
 {
 	g_VBlank = TRUE;
 	g_Frame++;
+}
+
+//-----------------------------------------------------------------------------
+// HBlank interrupt handler
+void VDP_HBlankHandler()
+{
+	if (g_Driver != LIGHTGUN_DRIVER_PHENIX)
+	{
+		g_JoyData = LightGun_Read((g_Port == 0) ? JOY_PORT_1 : JOY_PORT_2);
+		if (g_JoyTrig)
+		{
+			bool light = FALSE;
+			switch (g_Driver)
+			{
+			case LIGHTGUN_DRIVER_ASCII:    light = LightGun_ASCII_GetLight(g_JoyData); break;
+			case LIGHTGUN_DRIVER_GUNSTICK: light = LightGun_GunStick_GetLight(g_JoyData); break;
+			}
+			if (light)
+				g_HitCounter = HIT_COUNT;
+			LightGunEvent(LIGHTGUN_EVENT_GAME);
+			g_JoyTrig = FALSE;
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -265,180 +474,6 @@ void WaitVBlank()
 {
 	while (!g_VBlank) {}
 	g_VBlank = FALSE;
-}
-
-//-----------------------------------------------------------------------------
-//
-void InitInfo()
-{
-	VDP_EnableDisplay(TRUE);
-	// VDP_SetColor(COLOR_HIDE);
-	// VDP_RegWrite(2,(u8)(LAYOUT_HIDE_ADDR >> 10));
-	// VDP_SetSpriteSM1(0, g_SpritePosX, g_SpritePosY, 48, COLOR_WHITE);
-	// VDP_HideSpriteFrom(1);
-	// // g_DetectFrame = DETECT_FRAME;
-	// u8 y = 12 + LOG_COUNT_MAX - g_LogCount;
-	// Print_DrawCharAt(13, y, 'W');
-
-
-
-	VDP_SetColor(g_BGColorTab[g_ColorNum]);
-	VDP_RegWrite(2, g_Hide ? (u8)(LAYOUT_HIDE_ADDR >> 10) : (u8)(LAYOUT_SHOW_ADDR >> 10));
-	UpdateSprite();
-}
-
-//-----------------------------------------------------------------------------
-//
-void UpdateInfo()
-{
-	// Sign of life
-	Print_DrawCharAt(31, 0, g_ChrAnim[g_FrameCount++ & 0x03]);
-
-	// Handle input
-	if (g_KeyWait == 0)
-	{
-		if (Keyboard_IsKeyPressed(KEY_D))
-		{
-			g_Driver++;
-			if (g_Driver == LGUN_DRIVER_MAX)
-				g_Driver = LGUN_DRIVER_ASCII;
-			DiplayPage();
-			g_KeyWait = INPUT_WAIT;
-		}
-		if (Keyboard_IsKeyPressed(KEY_P))
-		{
-			g_Port = 1 - g_Port; 
-			DiplayPage();
-			g_KeyWait = INPUT_WAIT;
-		}
-		if (Keyboard_IsKeyPressed(KEY_M))
-		{
-			g_Move = !g_Move;
-			g_KeyWait = INPUT_WAIT;
-		}
-		if (Keyboard_IsKeyPressed(KEY_H))
-		{
-			TOGGLE(g_Hide);
-			VDP_RegWrite(2, g_Hide ? (u8)(LAYOUT_HIDE_ADDR >> 10) : (u8)(LAYOUT_SHOW_ADDR >> 10));
-			g_KeyWait = INPUT_WAIT;
-		}
-		if (Keyboard_IsKeyPressed(KEY_C))
-		{
-			if (g_ColorNum >= numberof(g_BGColorTab))
-				g_ColorNum = 0;
-			VDP_SetColor(g_BGColorTab[g_ColorNum++]);
-			g_KeyWait = INPUT_WAIT;
-		}
-		if (Keyboard_IsKeyPressed(KEY_T))
-		{
-			TOGGLE(g_ColorTest);
-			if (g_ColorTest)
-			{
-				VDP_SetSpriteSM1(2, 125, 16,      48, COLOR_WHITE);
-				VDP_SetSpriteSM1(3, 157, 16,      48, COLOR_WHITE);
-				VDP_SetSpriteSM1(4, 125, 16 + 32, 48, COLOR_WHITE);
-				VDP_SetSpriteSM1(5, 157, 16 + 32, 48, COLOR_WHITE);
-				VDP_SetSpriteSM1(6, 189, 16,      48, COLOR_BLACK);
-				VDP_SetSpriteSM1(7, 221, 16,      48, COLOR_BLACK);
-				VDP_SetSpriteSM1(8, 189, 16 + 32, 48, COLOR_BLACK);
-				VDP_SetSpriteSM1(9, 221, 16 + 32, 48, COLOR_BLACK);
-			}
-			else
-			{
-				VDP_HideSpriteFrom(2);
-			}
-			g_KeyWait = INPUT_WAIT;
-		}
-	}	
-	else if (g_KeyWait > 0)
-	{
-		g_KeyWait--;
-	}
-
-	// Update sprite
-	if (g_Move && !g_HitCounter)
-		UpdatePosition();
-	UpdateSprite();
-
-	// if (g_Trig && !g_TrigPrev)
-	// {
-	// 	g_LogCount = LOG_COUNT_MAX;
-	// 	FSM_SetState(&g_StateClear);
-	// }
-}
-
-//-----------------------------------------------------------------------------
-//
-void InitClear()
-{
-	VDP_SetColor(COLOR_HIDE);
-	VDP_EnableDisplay(FALSE);
-	// g_ClearFrame = CLEAR_FRAME;
-	u8 y = 12 + LOG_COUNT_MAX - g_LogCount;
-	Print_DrawCharAt(13, y, 'B');
-}
-
-//-----------------------------------------------------------------------------
-//
-void UpdateClear()
-{
-	// g_ClearFrame--;
-	// if (!g_ClearFrame)
-	// 	FSM_SetState(&g_StateDetect);
-}
-
-//-----------------------------------------------------------------------------
-//
-void InitDetect()
-{
-	VDP_EnableDisplay(TRUE);
-	VDP_SetColor(COLOR_HIDE);
-	VDP_RegWrite(2,(u8)(LAYOUT_HIDE_ADDR >> 10));
-	VDP_SetSpriteSM1(0, g_SpritePosX, g_SpritePosY, 48, COLOR_WHITE);
-	VDP_HideSpriteFrom(1);
-	// g_DetectFrame = DETECT_FRAME;
-	u8 y = 12 + LOG_COUNT_MAX - g_LogCount;
-	Print_DrawCharAt(13, y, 'W');
-}
-
-//-----------------------------------------------------------------------------
-//
-void UpdateDetect()
-{
-	// g_DetectFrame--;
-	// if (!g_DetectFrame)
-	// 	FSM_SetState(&g_StateInfo);
-}
-
-//-----------------------------------------------------------------------------
-//
-void LGunEvent(u8 event)
-{
-	switch (event)
-	{
-	// Program must display a black screen
-	case LGUN_EVENT_REF1:
-		g_LogCount = LOG_COUNT_MAX;
-	case LGUN_EVENT_REF2:
-		FSM_SetState(&g_StateClear);
-		break;
-	
-	// Program must display a color square where target is located
-	case LGUN_EVENT_DETECT:
-		FSM_SetState(&g_StateDetect);
-		break;
-	
-	// Program can return to default display
-	case LGUN_EVENT_GAME:
-		FSM_SetState(&g_StateInfo);
-		break;
-	
-	// Hit occurs
-	case LGUN_EVENT_HIT:
-		Print_DrawCharAt(31, 23, 'H');
-		g_HitCounter = 15;
-		break;
-	}
 }
 
 //-----------------------------------------------------------------------------
@@ -479,17 +514,22 @@ void main()
 	VDP_LoadSpritePattern(g_SpritData, 48, 4);
 	UpdatePosition();
 	UpdateSprite();
+
+	LightGun_Phenix_Init(LightGunEvent, JOY_PORT_1);
+	LightGun_SetFrameDuration(g_FrameDuration);
+	LightGun_SetFrameLatency(g_FrameLatency);
+
 	FSM_SetState(&g_StateInfo);
-	LightGun_Phenix_Init(LGunEvent, JOY_PORT_1);
+	VDP_EnableHBlank(TRUE);
 
 	// Main loop
 	while (1)
 	{
 		// V-synch
 		WaitVBlank();
+		Keyboard_Update();
 
-		LightGun_Phenix_Update();
-		UpdateLightgun();
+		UpdateLightGun();
 
 		FSM_Update();
 	}

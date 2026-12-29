@@ -10,33 +10,48 @@
 
 #include "core.h"
 #include "lightgun.h"
+#include "system.h"
 
-#if (LIGHTGUN_USE_PHENIX && LIGHTGUN_USE_UPDATE)
+//=============================================================================
+// DEFINES
+//=============================================================================
+
+#if ((LIGHTGUN_DRIVER & LIGHTGUN_PHENIX) && LIGHTGUN_USE_UPDATE)
+
+#define LIGHTGUN_COUNT_BLACK1		(0)
+#define LIGHTGUN_COUNT_WHITE		(g_LightGun_Duration)
+#define LIGHTGUN_COUNT_BLACK2		(LIGHTGUN_COUNT_WHITE + g_LightGun_Duration)
+#define LIGHTGUN_COUNT_GAME			(LIGHTGUN_COUNT_BLACK2 + g_LightGun_Duration)
+
+#define LIGHTGUN_CALIB_TIMEOUT		60
 
 //=============================================================================
 // VARIABLES
 //=============================================================================
 
 // Function to be called if hit occurs
-LGun_EventCB g_LGun_CB = NULL;
+LightGun_EventCB g_LightGun_CB = NULL;
 
 // Joystick port to check
-u8 g_LGun_Port;
+u8 g_LightGun_Port;
 
 // Current lightgun raw value
-u8 g_LGun_Value = 0;
+u8 g_LightGun_Value = 0;
 
 // Previous trigger value
-bool g_LGun_TrigPrev = FALSE;
+bool g_LightGun_TrigPrev = FALSE;
 
 // Light detection counter
-u8 g_LGun_Counter = 0;
-
-// Light black dot detection counter
-u8 g_LGun_Black = 0;
+u8 g_LightGun_Counter = 0;
 
 // Light detection state
-u8 g_LGun_State = LGUN_STATE_DEFAULT;
+u8 g_LightGun_State = LIGHTGUN_STATE_IDLE;
+
+// Light gun detection frames duration
+u8 g_LightGun_Duration = LIGHTGUN_FRAME_DURATION;
+
+// Light gun detection frames latency
+u8 g_LightGun_Latency = LIGHTGUN_FRAME_LATENCY;
 
 
 //=============================================================================
@@ -47,62 +62,122 @@ u8 g_LGun_State = LGUN_STATE_DEFAULT;
 // Update the Phenix light gun.
 void LightGun_Phenix_Update()
 {
-	g_LGun_Value = LightGun_Read(g_LGun_Port);
+	g_LightGun_Value = LightGun_Read(g_LightGun_Port);
 	bool trig = LightGun_Phenix_GetTriggerA();
-	u8   light = LightGun_Phenix_GetLight();
 
-	if (trig && !g_LGun_TrigPrev)
+	// Detect trigger press
+	if ((g_LightGun_State == LIGHTGUN_STATE_IDLE) && trig && !g_LightGun_TrigPrev)
 	{
-		g_LGun_State = LGUN_STATE_DETECT;
-		g_LGun_Counter = 0;
-		g_LGun_Black = 0;
-		g_LGun_CB(LGUN_EVENT_REF1); // Program must display a black screen
+		g_LightGun_State = LIGHTGUN_STATE_DETECT;
+		g_LightGun_Counter = 0;
 	}
-	g_LGun_TrigPrev = trig;
+	g_LightGun_TrigPrev = trig;
 
-	if (g_LGun_State >= LGUN_STATE_DETECT)
+	// Detection sequence
+	if (g_LightGun_State >= LIGHTGUN_STATE_DETECT)
 	{
-		switch (g_LGun_State)
+		// Notify game to display black/white screen at specific frame
+		if (g_LightGun_Counter == LIGHTGUN_COUNT_BLACK1) // Display full black screen
+			g_LightGun_CB(LIGHTGUN_EVENT_REF1);
+		else if (g_LightGun_Counter == LIGHTGUN_COUNT_WHITE) // Display black screen + white square
+			g_LightGun_CB(LIGHTGUN_EVENT_DETECT);
+		else if (g_LightGun_Counter == LIGHTGUN_COUNT_BLACK2) // Display full black screen
+			g_LightGun_CB(LIGHTGUN_EVENT_REF2);
+		else if (g_LightGun_Counter == LIGHTGUN_COUNT_GAME) // Restore game screen
+			g_LightGun_CB(LIGHTGUN_EVENT_GAME);
+
+		// Detect the light color changes
+		switch (g_LightGun_State)
 		{
-		case LGUN_STATE_DETECT:
-			if (light <= LGUN_BLACK_THRESHOLD)
-				g_LGun_State = LGUN_STATE_BLACK;
+		case LIGHTGUN_STATE_DETECT: // Wait for black screen
+			if (!LightGun_Phenix_GetLight())
+				g_LightGun_State = LIGHTGUN_STATE_BLACK;
+			else if (g_LightGun_Counter > LIGHTGUN_COUNT_WHITE + g_LightGun_Latency)
+				goto LightGun_Phenix_Update_Timeout;
 			break;
-		case LGUN_STATE_BLACK:
-			if (light >= LGUN_WHITE_THRESHOLD)
-				g_LGun_State = LGUN_STATE_WHITE;
-			else
+
+		case LIGHTGUN_STATE_BLACK:
+			if (LightGun_Phenix_GetLight())
+				g_LightGun_State = LIGHTGUN_STATE_WHITE;
+			else if (g_LightGun_Counter > LIGHTGUN_COUNT_BLACK2 + g_LightGun_Latency)
+				goto LightGun_Phenix_Update_Timeout;
+			break;
+
+		case LIGHTGUN_STATE_WHITE:
+			if (!LightGun_Phenix_GetLight())
 			{
-				g_LGun_Black++;
-				if (g_LGun_Black >= 4)
-				{
-					g_LGun_State = LGUN_STATE_DEFAULT;
-					g_LGun_CB(LGUN_EVENT_GAME);
-				}
+				g_LightGun_State = LIGHTGUN_STATE_HIT;
+				g_LightGun_CB(LIGHTGUN_EVENT_HIT);
 			}
+			else if (g_LightGun_Counter > LIGHTGUN_COUNT_GAME + g_LightGun_Latency)
+				goto LightGun_Phenix_Update_Timeout;
 			break;
-		case LGUN_STATE_WHITE:		
-			if (light < LGUN_WHITE_THRESHOLD)
-			{
-				g_LGun_State = LGUN_STATE_HIT;
-				g_LGun_CB(LGUN_EVENT_HIT);
-			}
-			break;
-		case LGUN_STATE_HIT:		
-			g_LGun_State = LGUN_STATE_DEFAULT;
-			g_LGun_CB(LGUN_EVENT_GAME);
-			break;
+
+		case LIGHTGUN_STATE_HIT:
+			goto LightGun_Phenix_Update_Timeout;
 		}
-		g_LGun_Counter++;
-		if (g_LGun_Counter == LGUN_COUNT_WHITE)
-			g_LGun_CB(LGUN_EVENT_DETECT);
-		else if (g_LGun_Counter == LGUN_COUNT_BLACK2)
-			g_LGun_CB(LGUN_EVENT_REF2);
-		else if (g_LGun_Counter == LGUN_COUNT_DEFAULT)
-			g_LGun_CB(LGUN_EVENT_GAME);
-		else if (g_LGun_Counter > LGUN_COUNT_MAX)
-			g_LGun_State = LGUN_STATE_DEFAULT;
+
+		g_LightGun_Counter++;
 	}
+	return;
+
+LightGun_Phenix_Update_Timeout:
+	g_LightGun_State = LIGHTGUN_STATE_IDLE;
+	if (g_LightGun_Counter < LIGHTGUN_COUNT_GAME)
+		g_LightGun_CB(LIGHTGUN_EVENT_GAME);
+	return;
 }
 
-#endif // (LIGHTGUN_USE_PHENIX && LIGHTGUN_USE_UPDATE)
+#if (LIGHTGUN_USE_CALIBRATE)
+
+//-----------------------------------------------------------------------------
+// Wait for a frame then read the light gun
+static void LightGun_Phenix_ReadFrame()
+{
+	Halt();
+	g_LightGun_Value = LightGun_Read(g_LightGun_Port);
+}
+
+//-----------------------------------------------------------------------------
+// Calibrate the Phenix light gun.
+bool LightGun_Phenix_Calibrate()
+{
+	// Set black screen
+	g_LightGun_CB(LIGHTGUN_EVENT_CALIB_BLACK);
+
+	// Wait for the trigger, once released
+	do LightGun_Phenix_ReadFrame();
+	while (LightGun_Phenix_GetTriggerA());
+	do LightGun_Phenix_ReadFrame();
+	while (!LightGun_Phenix_GetTriggerA());
+
+	// The light of the black screen (the gun aims elsewhere) would be a latency of 1 frame
+	bool ret = FALSE;
+	if (!LightGun_Phenix_GetLight())
+	{
+		// Set white screen
+		g_LightGun_CB(LIGHTGUN_EVENT_CALIB_WHITE);
+
+		// Count the frames until the light gun sees it
+		for (u8 count = 1; count <= LIGHTGUN_CALIB_TIMEOUT; ++count)
+		{
+			LightGun_Phenix_ReadFrame();
+			if (LightGun_Phenix_GetLight())
+			{
+				LightGun_SetFrameLatency(count);
+				ret = TRUE;
+				break;
+			}
+		}
+	}
+
+	// The trigger still pressed does not start a detection
+	g_LightGun_TrigPrev = TRUE;
+	g_LightGun_State = LIGHTGUN_STATE_IDLE;
+	g_LightGun_CB(LIGHTGUN_EVENT_GAME);
+	return ret;
+}
+
+#endif // (LIGHTGUN_USE_CALIBRATE)
+
+#endif // ((LIGHTGUN_DRIVER & LIGHTGUN_PHENIX) && LIGHTGUN_USE_UPDATE)

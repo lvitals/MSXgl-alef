@@ -22,10 +22,13 @@ msximg sprites.png -out content/tiles.h -name g_Tiles -mode sprt \
 | `-size x y`, `-num x y` | size and number of blocks |
 | `-gap x y` | space between blocks |
 | `-mode bmp` | pixels, for bitmap modes (default) |
+| `-mode sc2` to `sc12`, `gm2i` | the data of a screen mode, [below](#full-images) |
 | `-mode sprt` | 8×8 patterns, for sprites and tiles |
 | `-bpc 1\|2\|4\|8\|16` | bits per pixel in `bmp` |
+| `-color p1\|p2\|p4\|p6\|rgb8\|rgb16\|yjk\|yjkp\|yuv\|yuvp` | the format of the pixels, in place of `-bpc` |
 | `-trans 0xRRGGBB` | transparent color |
-| `-pal msx1\|msx2\|input n c...` | palette for 2 and 4 bits |
+| `-pal msx1\|msx2\|input n c...\|custom` | palette; `custom` makes it from the image |
+| `-compress format`, `-split n` | packs the tables, and cuts them ([below](#packed-and-cut-data)) |
 | `-l i8\|i16\|e8\|e16 x y nx ny colors...` | a layer in `sprt`: the points of these colors (`i`), or of the others (`e`) |
 | `-copy [file]`, `-nodate`, `-notitle` | header comments; `-nodate` keeps the output stable |
 
@@ -40,9 +43,61 @@ msximg data.png -out hero.h -name g_Hero -mode sprt -pos 0 128 -size 16 16 -num 
 ```
 
 `i16` layers come in the order of the VDP (top left, bottom left, top right,
-bottom right), ready for `VDP_LoadSpritePattern()`. `msximg` neither compresses
-nor computes an optimized palette. SCREEN 2 colors per line must come from
-another tool or be written by hand.
+bottom right), ready for `VDP_LoadSpritePattern()`.
+
+### Full images
+
+`-mode` takes a screen; `-pos` and `-size` are the area of the image:
+
+| Mode | Tables | Contents |
+|---|---|---|
+| `sc2`, `sc4` (`gm2`) | `_Names`, `_Patterns`, `_Colors` | 8×8 tiles without repetition, two colors in each line of 8 pixels |
+| `gm2i` | `_Names`, `_pattern1`, `_color1`, `_pattern2`, `_color2` | SCREEN 2 in two frames to show in turn: their colors mix (it flickers) |
+| `sc3` (`mc`) | `_Names`, `_Patterns` | blocks of 4×4 pixels |
+| `sc5`, `sc7` | one | 16 colors |
+| `sc6` | one | 4 colors; needs `-pal input` or `custom` |
+| `sc8` | one | 256 fixed colors |
+| `sc12`, and `sc10` with a palette | one | YJK: 4 pixels share their hue |
+
+For the V9990, `-color` has `p2`, `p4`, `p6` (64 colors), `rgb8`, `rgb16`, `yjk`,
+`yjkp`, `yuv` and `yuvp`.
+
+In SCREEN 2, the lines with more than two colors take the best two, and the tool
+says how many there are. A full screen has more than 256 tiles in general:
+`-tiles3banks` gives each third of the screen its patterns and its colors
+(`_Patterns0` to `_Patterns2`). `-offset n` is the number of the first tile, and
+`-tilesunique` keeps the repeated tiles.
+
+`-pal custom` also writes `_palette`, for `VDP_SetPalette()`:
+
+| Option | Meaning |
+|---|---|
+| `-pal16` | the table has the color 0 too: the default of `VDP_USE_PALETTE16` on MSX2 |
+| `-paloff n`, `-palcount n` | first color and number of colors; the others are free for the sprites |
+| `-pal24` | 5 bits for each component, for `V9_SetPalette()` |
+
+If the image has no more colors than the palette, they are all there; otherwise,
+the ones that change it the least. The color 0 is the transparent one (`-trans`).
+There is no dithering: draw it in the image.
+
+### Packed and cut data
+
+`-compress` takes a format of `msxzip` ([Compression](#compression)). `-split n`
+cuts each table into `name_0`, `name_1`..., of at most `n` bytes *once packed*
+(`16K` is a segment), always between two lines or two tiles. A name that ends in
+`.bin` writes only the bytes, one file for each table, for `RAWFILES`; `-tabdef`
+adds a `_def.h` with `NAME_SIZE`, `NAME_FROM` (the position of the part in the
+unpacked data) and `NAME_UNPACKED`.
+
+```sh
+msximg sunset.png -out build/sc12.bin -name sc12 -mode sc12 -compress zx0 -split 16K -tabdef
+```
+
+```c
+ZX0_UnpackToVRAM_128K(part1, SC12_1_FROM, 0);
+```
+
+`projects/samples/s_image.mk` has the complete rules.
 
 In the Makefile, *after* the `include`:
 
@@ -112,10 +167,10 @@ changing the size of a raw file, run `make clean`.
 | `compress/rle0` | RLE0: runs of zeros and raw data; the fastest | `msxzip -rle0` |
 | `compress/rle4` | RLE4: runs of 4-bit values, for 16-colour images | `msxzip -rle4` |
 | `compress/rle8` | RLE8: runs of bytes | `msxzip -rle8` |
-| `compress/pletter` | Pletter | its own |
-| `compress/bitbuster`, `compress/bitbuster2` | Bitbuster 1.2 and 2 | their own |
-| `compress/lz48` | LZ48 | its own |
-| `compress/zx0` | ZX0; in general the smallest data | its own |
+| `compress/pletter` | Pletter; up to 64 KB | `msxzip -pletter` |
+| `compress/bitbuster`, `compress/bitbuster2` | Bitbuster 1.2 and 2 | `msxzip -bitbuster`, `-bitbuster2` |
+| `compress/lz48` | LZ48 | `msxzip -lz48` |
+| `compress/zx0` | ZX0; in general the smallest data | `msxzip -zx0` |
 
 Each format has the same functions (`ZX0_`, `RLEp_`, `Pletter_`...):
 
@@ -126,14 +181,21 @@ Each format has the same functions (`ZX0_`, `RLEp_`, `Pletter_`...):
 | `ZX0_UnpackToVRAM_128K(source, destLow, destHigh)` | the 128 KB of VRAM; not in programs that run on MSX1 |
 | `ZX0_UnpackToVRAM(...)` | one of the two, chosen by `COMPRESS_VRAM_ADDR` |
 
-`msxzip` packs the RLE formats:
+`msxzip` packs all of them, so the data can come out of `make`. The data of the
+packers of the authors of each format work too.
 
 ```sh
+msxzip -zx0 level.bin -o level.zx0
 msxzip -rlep level.bin -o level.rlep -def auto
 msxzip -rle4 image.bin -o image.rl4
 ```
 
-The data end with a 0, which the unpackers need. For RLEp, `-def` gives the
+The result is unpacked and compared before it is written. ZX0 looks for the best
+data: a few seconds for each 16 KB; `-quick` looks less far, for larger data.
+`-incsize` writes the size before the Pletter data, which the unpacker does not
+read.
+
+The RLE data end with a 0, which the unpackers need. For RLEp, `-def` gives the
 default value (`auto` looks for the best one), `-nodef` goes with
 `COMPRESS_USE_RLEP_DEFAULT=FALSE`, `-nozero` with `COMPRESS_USE_RLEP_FIXSIZE=TRUE`
 (RAM only) and `-mask` with `COMPRESS_USE_RLEP_MASK=TRUE`. This last option reads

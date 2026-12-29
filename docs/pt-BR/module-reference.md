@@ -61,7 +61,7 @@ Cabeçalhos sem módulo: `core.h` (tipos `u8`, `i16`..., macros), `color.h`,
 | `device/joymega` | controles de Mega Drive | `JoyMega_Read3`, `JoyMega_Read6` |
 | `device/ninjatap` | até 8 jogadores | `NTap_Update`, `NTap_IsPressed` |
 | `device/paddle` | paddle | `Paddle_Update`, `Paddle_GetAngle` |
-| `device/lightgun` | pistolas de luz | `LightGun_Read` |
+| `device/lightgun` | pistolas de luz: ASCII, Gun-Stick, Phenix | `LightGun_Read`, `LightGun_Phenix_Update`, `LightGun_Phenix_Calibrate` |
 | `device/jsx` | controles analógicos | `JSX_Detect`, `JSX_Read` |
 | `device/msx-hid` | identificação de dispositivos | `HID_Detect` |
 | `device/printer` | impressora | `Printer_SendString` |

@@ -14,15 +14,20 @@
 #   RLE_1, RLE_2    RLE0, RLE4, RLE8, RLEp
 #   MASK_1, MASK_2  the same with the mask chunks of RLEp, the interrupts
 #                   disabled during the whole function
+#   ZPLE_1, ZPLE_2, ZBIT_1, ZBIT_2, ZLZ_1, ZLZ_2
+#                   PLE, BIT and LZ with the data packed by msxzip (the others
+#                   have the ones of the packers of their authors)
 #   1: 16 KB of VRAM, on MSX1    2: 128 KB, on MSX2
 
-VARIANTS = PLE_1 PLE_2 BIT_1 BIT_2 LZ_1 LZ_2 RLE_1 RLE_2 MASK_1 MASK_2
+VARIANTS = PLE_1 PLE_2 BIT_1 BIT_2 LZ_1 LZ_2 RLE_1 RLE_2 MASK_1 MASK_2 \
+	ZPLE_1 ZPLE_2 ZBIT_1 ZBIT_2 ZLZ_1 ZLZ_2
 
 variants:
 	for v in $(VARIANTS); do $(MAKE) VARIANT=$$v all || exit 1; done
 
 VARIANT       = PLE_2
-FORMATS      := $(firstword $(subst _, ,$(VARIANT)))
+PACKED       := $(firstword $(subst _, ,$(VARIANT)))
+FORMATS      := $(PACKED:Z%=%)
 NAME          = compress
 BUILD         = build/$(VARIANT)
 SRCS          = compress.c
@@ -49,6 +54,9 @@ OPTIONS_MASK  = DATA_DIR=$(BUILD) COMPRESS_USE_RLEP_MASK=TRUE COMPRESS_DI_MODE=C
 OPTIONS_1     = COMPRESS_VRAM_ADDR=VDP_VRAM_ADDR_14
 OPTIONS_2     = COMPRESS_VRAM_ADDR=VDP_VRAM_ADDR_17
 OPTIONS       = $(OPTIONS_$(FORMATS)) $(OPTIONS_$(MACHINE))
+ifneq ($(FORMATS),$(PACKED))
+OPTIONS      += TEST_MSXZIP=TRUE DATA_DIR=$(BUILD)
+endif
 
 ALEFC        ?= alefc
 MSXGL        ?= ../../../build/msxgl
@@ -70,5 +78,15 @@ $(DATA): runs.bin Makefile
 	$(MSXBIN)msxzip -rle4 runs.bin -o $(BUILD)/runs.rl4
 	$(MSXBIN)msxzip -rle8 runs.bin -o $(BUILD)/runs.rl8
 	$(MSXBIN)msxzip -rlep -def auto $(MASK_$(FORMATS)) runs.bin -o $(BUILD)/runs.rlep
+
+ZIP_PLE     = $(BUILD)/data.pletter
+ZIP_BIT     = $(BUILD)/data.bitbuster $(BUILD)/data.bitbuster2
+ZIP_LZ      = $(BUILD)/data.lz48 $(BUILD)/data.zx0
+ifneq ($(FORMATS),$(PACKED))
+$(PROG): $(ZIP_$(FORMATS))
+endif
+$(BUILD)/data.%: ../../samples/content/zip/data10.bin Makefile $(wildcard $(MSXBIN)msxzip)
+	$(MSXBIN)msxtool mkdir $(BUILD)
+	$(MSXBIN)msxzip -$* $< -o $@
 
 .PHONY: variants

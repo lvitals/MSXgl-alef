@@ -1419,6 +1419,31 @@
 #endif
 
 //-----------------------------------------------------------------------------
+// LIGHT GUN MODULE
+//-----------------------------------------------------------------------------
+
+// Supported light guns (can be cumulated)
+// - LIGHTGUN_ASCII ............... ASCII Plus-X Terminator Laser
+// - LIGHTGUN_GUNSTICK ............ MHT Ingenieros Gun-Stick
+// - LIGHTGUN_PHENIX .............. Phenix Light Gun
+#ifndef LIGHTGUN_DRIVER
+	#define LIGHTGUN_DRIVER				(LIGHTGUN_ASCII + LIGHTGUN_GUNSTICK + LIGHTGUN_PHENIX)
+#endif
+// Phenix Light Gun options
+#ifndef LIGHTGUN_USE_UPDATE
+	#define LIGHTGUN_USE_UPDATE			TRUE	// Detect the hits frame by frame (LightGun_Phenix_Update)
+#endif
+#ifndef LIGHTGUN_USE_CALIBRATE
+	#define LIGHTGUN_USE_CALIBRATE		TRUE	// Add function to measure the latency of the display
+#endif
+#ifndef LIGHTGUN_FRAME_DURATION
+	#define LIGHTGUN_FRAME_DURATION		2		// Default number of frames of each detection phase (black, white, black)
+#endif
+#ifndef LIGHTGUN_FRAME_LATENCY
+	#define LIGHTGUN_FRAME_LATENCY		4		// Default number of frames given to the display to show them
+#endif
+
+//-----------------------------------------------------------------------------
 // PAC MODULE
 //-----------------------------------------------------------------------------
 

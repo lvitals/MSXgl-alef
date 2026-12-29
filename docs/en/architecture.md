@@ -45,6 +45,7 @@ The 16 KB (MSX1) or 64–128 KB (MSX2) of video memory are apart, behind the VDP
 | `BIN_DISK`, `BIN_TAPE` | 0x8000 | after the code | for `BLOAD"...",R` |
 | `BIN_USR` | 0xC000 | after the code | a `USR` routine for BASIC |
 | `RAW` | `CODEADDR` | after the code | a driver; `CODEADDR` is mandatory |
+| `LIB` | | | not a program: a [library](build-system.md#libraries) for others |
 
 `ROM_POPOLON` uses the 16-bit mapper mode of the Game and Developer editions of the
 cartridge, up to 16 MB. For a ROM up to 2 MB, use `ROM_KONAMI_SCC`, which works on

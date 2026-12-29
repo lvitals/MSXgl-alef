@@ -46,7 +46,8 @@ Bons pontos de partida:
 | `s_jmega` | joypad Mega Drive (JoyMega) | MSX1 | `ROM_32K` |
 | `s_joystk` | joystick | MSX1 | `ROM_32K` |
 | `s_keybrd` | teclado | MSX1 | `ROM_32K` |
-| `s_lgun` | pistola de luz | MSX1 | `ROM_48K_ISR` |
+| `s_image` | PNG convertido pelo `msximg` para SCREEN 2, 3, 5 e 12, comprimido em ZX0 e em segmentos | MSX2+ | `ROM_ASCII16` |
+| `s_lgun` | pistolas de luz, com a calibração da Phenix (K) | MSX2 | `ROM_48K_ISR` |
 | `s_loc` | localização (textos em vários idiomas) | MSX1 | `ROM_32K` |
 | `s_lpt` | impressora | MSX1 | `ROM_32K` |
 | `s_lvgm` | player de VGM leve (lVGM) no MSX-DOS 2 | MSX1 | `DOS2` |
@@ -101,6 +102,8 @@ em `build/s_game_<formato>/`. As opções de mapper do emulador estão em
 | `projects/tests/video_frequency` | diagnóstico do `VIDEO_FREQ` |
 | `projects/tests/regression` | testes automáticos do engine, com OK ou FAIL na tela; duas variantes de opções |
 | `projects/tests/features` | o mesmo para os recursos acrescentados depois da MSXgl 1.5.3 |
-| `projects/tests/compress` | os descompressores, para RAM e VRAM, com os limites de 16 e 64 KB; dez variantes: formatos e MSX1 ou MSX2 |
+| `projects/tests/compress` | os descompressores, para RAM e VRAM, com os limites de 16 e 64 KB; dezesseis variantes: formatos, dados do `msxzip` ou dos compressores originais, e MSX1 ou MSX2 |
 | `projects/tests/mapper` | mappers de 16 bits: segmentos acima de 255 e `set_bank` |
 | `projects/tests/sound` | vários PSGs, chips de som, players VGM e lVGM; seis variantes de opções. Os testes de um chip ausente mostram SKIP |
+| `projects/tests/device` | pistolas de luz, com os sinais e uma tela lenta simulados; endereços do V9990, com uma GFX9000 |
+| `projects/tests/library` | uma biblioteca do usuário (`TARGET = LIB`) e um programa que a liga |

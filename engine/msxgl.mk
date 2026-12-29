@@ -55,6 +55,10 @@
 #   FMSXFLAGS   fMSX options (MACHINE and VIDEO_FREQ by default)
 #   OPTIONS     engine options of config/msxgl_config.h given by the
 #               project: NAME=value ... (no spaces in a value)
+#   ADDLIBS     libraries of other projects (TARGET=LIB) to link, with their
+#               paths: the program has the MODULES that they use
+#   LIBFOR      with TARGET=LIB, a target of the programs that will use it
+#                                                 ROM_32K
 #   LIBSRC      the engine sources: the library made in BUILD from them,
 #               the MODULES only, with OPTIONS (in an MSXgl-alef tree)
 #   UNITY       1 (with LIBSRC): the C sources and the modules one unit
@@ -168,16 +172,32 @@ CRT0FLAGS = --target=z80-bare -I$(CRT0DIR) -DADDR_BOOT=$(CODEADDR) \
 CRT0FLAGS += -DVIDEO_FREQ_VALUE=$(VIDEO_FREQ_VALUE_$(VIDEO_FREQ))
 LDFLAGS = --target=z80-bare -nostartfiles $(DEBUG_$(DEBUG)) $(LINK) -Wl,-Map=$(BUILD)/$(NAME).map
 ASM     = -x assembler-with-cpp
-PROG    = $(BUILD)/$(NAME).$(EXT)
+PROG    = $(BUILD)/$(if $(filter LIB,$(TARGET)),lib)$(NAME).$(EXT)
 
 all: $(PROG) $(DISK:%=$(BUILD)/$(NAME).dsk)
 
+ifeq ($(TARGET),LIB)
+# The library: an object for each source, so a program has only the ones that
+# it uses
+$(PROG): $(SRCS) $(LOCFILES:%=$(LOCOUTPUT)) Makefile
+	$(MSXTOOL) mkdir $(BUILD)/obj
+	@set -e; objs=; for f in $(SRCS); do \
+		o=$${f%.*}; o=$(BUILD)/obj/$${o##*/}.o; \
+		case " $$objs " in *" $$o "*) echo "$(NAME): two sources with the name of $$f" >&2; exit 1;; esac; \
+		case $$f in *.asm) x="$(ASM)";; *) x=;; esac; \
+		echo $(ALEFC) $(CFLAGS) -c -o $$o $$x $$f; \
+		$(ALEFC) $(CFLAGS) -c -o $$o $$x $$f; \
+		objs="$$objs $$o"; \
+	done; \
+	echo $(MSXTOOL) ar $@ $$objs; $(MSXTOOL) ar $@ $$objs; \
+	if [ -n "$(COPYTO)" ]; then echo $(MSXTOOL) cp $@ $(COPYTO); $(MSXTOOL) cp $@ $(COPYTO); fi
+else
 # The program: its sources and the segments of the target, linked with the
 # crt0 and the engine libraries: the one of the program class, the ones of
 # the modules of MODULES that have one (their -sign one with APPSIGN), the
 # common one
 $(PROG): $(BUILD)/crt0.o $(BUILD)/crt0_isr.o $(BUILD)/__msxgl_video_frequency.o $(BUILD)/layout.mem $(LIBDIR)/libmsxgl.a \
-		$(LIBSRC:%=$(BUILD)/libmsxgl.a) $(SRCS) $(LOCFILES:%=$(LOCOUTPUT))
+		$(LIBSRC:%=$(BUILD)/libmsxgl.a) $(SRCS) $(ADDLIBS) $(LOCFILES:%=$(LOCOUTPUT))
 	@set -e; objs=; srcs="$(SRCS)"; \
 	if [ -z "$(LIBSRC)" ] && [ -n "$(OPTIONS)" ]; then \
 		echo "$(NAME): OPTIONS are for the program; the library has the options of $(CONFIG)/msxgl_config.h"; \
@@ -209,9 +229,10 @@ $(PROG): $(BUILD)/crt0.o $(BUILD)/crt0_isr.o $(BUILD)/__msxgl_video_frequency.o 
 		elif [ -f $(LIBDIR)/libmsxgl-$$n.a ]; then libs="$$libs -lmsxgl-$$n"; fi; \
 	done; \
 	[ -z "$(LIBSRC)" ] || libs=; \
-	echo $(ALEFC) $(LDFLAGS) -o $@ $(BUILD)/crt0.o $(BUILD)/__msxgl_video_frequency.o $$isr $$objs -L$(BUILD) -L$(LIBDIR) $$libs -lmsxgl; \
-	$(ALEFC) $(LDFLAGS) -o $@ $(BUILD)/crt0.o $(BUILD)/__msxgl_video_frequency.o $$isr $$objs -L$(BUILD) -L$(LIBDIR) $$libs -lmsxgl; \
+	echo $(ALEFC) $(LDFLAGS) -o $@ $(BUILD)/crt0.o $(BUILD)/__msxgl_video_frequency.o $$isr $$objs $(ADDLIBS) -L$(BUILD) -L$(LIBDIR) $$libs -lmsxgl; \
+	$(ALEFC) $(LDFLAGS) -o $@ $(BUILD)/crt0.o $(BUILD)/__msxgl_video_frequency.o $$isr $$objs $(ADDLIBS) -L$(BUILD) -L$(LIBDIR) $$libs -lmsxgl; \
 	if [ -n "$(COPYTO)" ]; then echo $(MSXTOOL) cp $@ $(COPYTO); $(MSXTOOL) cp $@ $(COPYTO); fi
+endif
 
 # With LIBSRC: the engine modules, each with its .asm part when it has one
 $(BUILD)/libmsxgl.a: $(MODULES:%=$(LIBSRC)/%.c) Makefile $(MSXGL)/target/$(TARGET).mk
@@ -399,6 +420,10 @@ endif
 endif
 
 .PHONY: run debug
+ifeq ($(TARGET),LIB)
+run debug:
+	@echo "$(NAME) is a library: run a program that uses it" >&2; exit 1
+else
 run: all
 	$(FMSX) $(FMSXFLAGS) \
 		$(if $(filter rom,$(EXT)),$(PROG),-diska $(BUILD)/$(NAME).dsk)
@@ -410,6 +435,7 @@ debug: all
 else
 debug:
 	@echo "make debug: with DEBUG=1 (the program's .elf)" >&2; exit 1
+endif
 endif
 
 clean:

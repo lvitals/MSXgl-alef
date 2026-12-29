@@ -1,32 +1,50 @@
 /* msximg: MSX image data for C, from a PNG
  *
- *   msximg in.png -out out.h [-name table] [-mode bmp|sprt] [-pos x y]
- *          [-size x y] [-num x y] [-gap x y] [-bpc 1|2|4|8|16]
- *          [-trans 0xRRGGBB] [-pal msx1|msx2|input n c...]
- *          [-l i8|i16|e8|e16 x y nx ny color...] [-copy [file]]
- *          [-nodate] [-notitle]
+ *   msximg in.png -out out.h|out.bin [-name table] [-mode mode] [-pos x y]
+ *          [-size x y] [-num x y] [-gap x y] [-bpc 1|2|4|8|16] [-color mode]
+ *          [-trans 0xRRGGBB] [-pal msx1|msx2|custom|input n c...]
+ *          [-paloff n] [-palcount n] [-pal16] [-pal24]
+ *          [-l i8|i16|e8|e16 x y nx ny color...]
+ *          [-tiles3banks] [-tilesunique] [-offset n]
+ *          [-compress format] [-split n] [-tabdef] [-copy [file]] [-nodate]
+ *          [-notitle]
  *
- * The image is cut in numX x numY blocks of sizeX x sizeY pixels from
- * (posX, posY), gapX/gapY apart; each block is written as one entry of the
- * table:
- *   bmp   the pixels, bpc bits each: 1 (set: not the transparent color, or
- *         not black), 2 and 4 (the nearest color of the palette, 0 for the
- *         transparent one), 8 (GRB 3:3:2), 16 (GRB 5:5:5); the colors are
- *         first reduced to 3 bits per component (the 9-bit palette)
- *   sprt  8x8 sprite patterns, for each layer (-l): the points of the layer's
- *         colors (i) or of the others (e), 16x16 layers as their 4 quarters
- *         (top left, bottom left, top right, bottom right)
- * A generated palette (-pal custom) and compression are not supported.
+ * The modes:
+ *   bmp   the pixels of numX x numY blocks of sizeX x sizeY pixels from
+ *         (posX, posY), gapX/gapY apart, in the format of -color:
+ *           p1            (-bpc 1) set: not the transparent color, or not black
+ *           p2 p4 p6      (-bpc 2, 4) the nearest color of the palette, 0 for
+ *                         the transparent one; p6 (one byte) for the V9990
+ *           rgb8 rgb16    (-bpc 8, 16) GRB 3:3:2 and GRB 5:5:5
+ *           yjk yjkp      SCREEN 12, and SCREEN 10 with a palette
+ *           yuv yuvp      the same of the V9990
+ *   sprt  8x8 sprite patterns of the same blocks, for each layer (-l): the
+ *         points of the layer's colors (i) or of the others (e), 16x16 layers
+ *         as their 4 quarters (top left, bottom left, top right, bottom right)
+ *   gm2   SCREEN 2 and 4, the area of -pos and -size: the names, the patterns
+ *         and the colors (two for each line of 8 pixels) of its tiles
+ *   gm2i  the same in two frames to be shown in turn, whose colors mix
+ *   mc    SCREEN 3: the names and the patterns, blocks of 4x4 pixels
+ *   sc2 ... sc12   the mode and the colors of a screen
+ *
+ * The palette of -pal custom is made from the image, and written in a table
+ * for VDP_SetPalette (-pal16: the color 0 too, for VDP_USE_PALETTE16=TRUE) or
+ * V9_SetPalette (-pal24). Each other table can be packed
+ * (-compress: the formats of ../common/pack.h) and cut in tables of at most n
+ * bytes (-split), for the segments of a ROM. A .bin file has the bytes only,
+ * one file for each table. -tabdef writes out_def.h with the sizes of the
+ * tables, and the unpacked part of the data that each one has.
  */
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "../common/pack.h"
 
 #define VERSION "1.22.1"
 
-typedef unsigned char u8;
 typedef unsigned short u16;
 typedef unsigned long u32;
 
@@ -434,8 +452,25 @@ loadpng(const char *path, int *w, int *h)
 /*
  * Parameters
  */
-enum { ModeBitmap, ModeSprite };
-enum { PalMSX1, PalMSX2, PalInput };
+enum { ModeBitmap, ModeSprite, ModeGM2, ModeGM2i, ModeMC };
+enum { PalMSX1, PalMSX2, PalInput, PalCustom };
+enum { ColorP1, ColorP2, ColorP4, ColorP6, ColorRGB8, ColorRGB16, ColorYJK, ColorYJKP, ColorYUV, ColorYUVP };
+
+static const struct { const char *name; int bpc, pal; } Colors[] = {
+	{ "p1", 1, 0 }, { "p2", 2, 4 }, { "p4", 4, 16 }, { "p6", 8, 64 }, { "rgb8", 8, 0 }, { "rgb16", 16, 0 },
+	{ "yjk", 8, 0 }, { "yjkp", 8, 16 }, { "yuv", 8, 0 }, { "yuvp", 8, 16 },
+};
+static const char *const ModeNames[] = { "Bitmap", "Sprite", "GM2", "GM2i", "Multicolor" };
+
+/* the screens: the mode and the colors */
+static const struct { const char *name; int mode, color; } Screens[] = {
+	{ "bmp", ModeBitmap, -1 }, { "sprt", ModeSprite, -1 }, { "gm2", ModeGM2, -1 }, { "gm2i", ModeGM2i, -1 },
+	{ "mc", ModeMC, -1 }, { "sc2", ModeGM2, -1 }, { "sc3", ModeMC, -1 }, { "sc4", ModeGM2, -1 },
+	{ "sc5", ModeBitmap, ColorP4 }, { "sc6", ModeBitmap, ColorP2 }, { "sc7", ModeBitmap, ColorP4 },
+	{ "sc8", ModeBitmap, ColorRGB8 }, { "sc10", ModeBitmap, ColorYJKP }, { "sc11", ModeBitmap, ColorYJKP },
+	{ "sc12", ModeBitmap, ColorYJK },
+};
+#define COUNT(a) (int)(sizeof (a) / sizeof (a)[0])
 
 struct Layer
 {
@@ -448,7 +483,9 @@ static struct
 	const char *inFile, *outFile, *tabName, *copyFile;
 	int mode, posX, posY, sizeX, sizeY, gapX, gapY, numX, numY, bpc;
 	int bUseTrans, palType, palOutCount, palOffset, palInCount;
-	u32 transColor, palInput[16];
+	u32 transColor, palInput[64];
+	int color, pal24, pal16, tabdef, banks, unique, offset, comp, split, bin;
+	PackOptions pack;
 	int bTitle, bDate, bAddCopy, nlayers;
 	struct Layer layers[16];
 } P;
@@ -458,7 +495,13 @@ static const u32 PaletteMSX[17] = {
 	0xDB6559, 0xFF897D, 0xCCC35E, 0xDED087, 0x3AA241, 0xB766B5, 0xCCCCCC, 0xFFFFFF,
 	0x000000
 };
-static u32 CustomPalette[17];
+/* pal_msx2.h: 3 bits for each component */
+static const u32 PaletteMSX2[17] = {
+	0x000000, 0x000000, 0x24DB24, 0x6DFF6D, 0x2424FF, 0x496DFF, 0xB62424, 0x49DBFF,
+	0xFF2424, 0xFF6D6D, 0xDBDB24, 0xDBDB92, 0x249224, 0xDB49B6, 0xB6B6B6, 0xFFFFFF,
+	0x000000
+};
+static u32 CustomPalette[65];
 
 /*
  * The C text
@@ -466,6 +509,54 @@ static u32 CustomPalette[17];
 static char *outData;
 static size_t outLen, outCap;
 static u32 TotalBytes;
+
+/* the bytes of the tables, and where their units begin (a line, a tile...):
+ * the places where a table can be cut */
+struct Table
+{
+	char name[256];
+	u8 *data;
+	int len, from, unpacked;
+};
+static struct Table *Tables;
+static int ntables;
+static u8 *bytes;
+static int nbytes, capbytes;
+static int *units;
+static int nunits, capunits;
+static size_t tableText;
+static char tableName[200];
+static const char *tableComment;
+
+static void *
+grow(void *old, int n, int *cap, size_t size)
+{
+	void *p;
+
+	if(n < *cap)
+		return old;
+	*cap = *cap ? *cap * 2 : 4096;
+	p = xmalloc(*cap * size);
+	if(n)
+		memcpy(p, old, n * size);
+	free(old);
+	return p;
+}
+
+static void
+addbyte(u8 d)
+{
+	bytes = grow(bytes, nbytes, &capbytes, 1);
+	bytes[nbytes++] = d;
+	TotalBytes++;
+}
+
+static void
+unit(void)
+{
+	units = grow(units, nunits, &capunits, sizeof *units);
+	units[nunits++] = nbytes;
+}
 
 static void
 add(const char *fmt, ...)
@@ -510,7 +601,7 @@ static void
 byte1(u8 d)
 {
 	add("0x%02X, ", d);
-	TotalBytes += 1;
+	addbyte(d);
 }
 
 static void
@@ -522,18 +613,141 @@ bits8(u8 d)
 	for(i = 7; i >= 0; i--)
 		add("%c", d >> i & 1 ? '#' : '.');
 	add(" */ ");
-	TotalBytes += 1;
+	addbyte(d);
 }
 
 static void
-tablebegin(const char *name, const char *c)
+tabletext(const char *name, const char *c)
 {
 	add("\n// %s\nconst unsigned char %s[] =\n{\n", c, name);
+}
+
+/* the table of the name of the option, with this at its end */
+static void
+tablebegin(const char *suffix, const char *c)
+{
+	if(strlen(P.tabName) + strlen(suffix) >= sizeof tableName)
+		fail("name too long");
+	sprintf(tableName, "%s%s", P.tabName, suffix);
+	tableComment = c;
+	tableText = outLen;
+	nbytes = nunits = 0;
+	tabletext(tableName, c);
+}
+
+static void
+addtable(const char *name, const u8 *data, int len, int from, int unpacked)
+{
+	struct Table *t = xmalloc((ntables + 1) * sizeof *t);
+
+	if(ntables)
+		memcpy(t, Tables, ntables * sizeof *t);
+	free(Tables);
+	Tables = t;
+	t += ntables++;
+	strcpy(t->name, name);
+	t->data = xmalloc(len);
+	memcpy(t->data, data, len);
+	t->len = len;
+	t->from = from;
+	t->unpacked = unpacked;
+}
+
+/* NULL: too large for the format, but it can be cut */
+static u8 *
+packpart(int start, int end, int *len)
+{
+	u8 *p;
+
+	if(P.comp < 0){
+		p = xmalloc(end - start);
+		memcpy(p, bytes + start, end - start);
+		*len = end - start;
+	}else if((p = pack(P.comp, &P.pack, bytes + start, end - start, len)) == NULL && !P.split)
+		fail("%s: too large for %s", tableName, pack_name(P.comp));
+	return p;
+}
+
+/* the end of a table to pack and cut: its text is written again */
+static void
+tablepack(void)
+{
+	int first = 0, part = 0, i;
+
+	outLen = tableText;
+	TotalBytes -= nbytes;
+	if(nunits == 0 || nbytes == 0)
+		fail("%s: no data", tableName);
+	i = nunits;
+	unit();
+	nunits = i;		/* units[nunits] is the end */
+	while(first < nunits){
+		/* the units that fit: lo do, hi do not. All of them first, then as
+		 * many as the size of the last try tells, to about the last 2% */
+		int lo = first, hi = nunits + 1, n = nunits, len = 0, start = units[first];
+		u8 *best = NULL;
+		char name[256], b[512];
+
+		for(;;){
+			int l = 0;
+			u8 *p = packpart(start, units[n], &l);
+			double fit = p != NULL ? (double)(units[n] - start) * P.split / l * (P.comp < 0 ? 1 : 0.99) : (units[n] - start) / 2;
+
+			if(p != NULL && (!P.split || l <= P.split)){
+				free(best);
+				best = p;
+				len = l;
+				lo = n;
+			}else{
+				free(p);
+				hi = n;
+			}
+			if(lo == nunits || hi - lo <= 1 || (P.comp >= 0 && len >= P.split - P.split / 50))
+				break;
+			for(n = lo + 1; n < hi - 1 && units[n + 1] - start <= fit; n++)
+				;
+		}
+		if(best == NULL)
+			fail("%s: %i bytes that cannot be cut take more than %i", tableName, units[first + 1] - start, P.split);
+		if(P.split)
+			sprintf(name, "%s_%i", tableName, part);
+		else
+			strcpy(name, tableName);
+		tabletext(name, tableComment);
+		if(P.split){
+			sprintf(b, "Part %i: from the byte %i (0x%04X)", part, start, (unsigned)start);
+			comment(b);
+		}
+		if(P.comp >= 0){
+			sprintf(b, "%s: %i -> %i bytes (%sRAM, %sVRAM)", pack_name(P.comp), units[lo] - start, len,
+				pack_unpacker(P.comp), pack_unpacker(P.comp));
+			comment(b);
+		}
+		for(i = 0; i < len; i++){
+			if(i % 16 == 0)
+				linebegin();
+			add("0x%02X, ", best[i]);
+			if(i % 16 == 15 || i == len - 1)
+				add("\n");
+		}
+		TotalBytes += len;
+		add("};\n");
+		addtable(name, best, len, start, units[lo] - start);
+		printf("%s: %i -> %i bytes\n", name, units[lo] - start, len);
+		free(best);
+		first = lo;
+		part++;
+	}
 }
 
 static void
 tableend(const char *c)
 {
+	if(P.comp >= 0 || P.split){
+		tablepack();
+		return;
+	}
+	addtable(tableName, bytes, nbytes, 0, nbytes);
 	add("};\n");
 	if(c && *c)
 		add("// %s\n", c);
@@ -591,7 +805,7 @@ header(void)
 	comment("Generation parameters:");
 	sprintf(b, " - Input file:     %s", P.inFile);
 	comment(b);
-	sprintf(b, " - Mode:           %s", P.mode == ModeSprite ? "Sprite" : "Bitmap");
+	sprintf(b, " - Mode:           %s", ModeNames[P.mode]);
 	comment(b);
 	sprintf(b, " - Start position: %i, %i", P.posX, P.posY);
 	comment(b);
@@ -599,9 +813,12 @@ header(void)
 	comment(b);
 	sprintf(b, " - Sprite count:   %i, %i", P.numX, P.numY);
 	comment(b);
-	sprintf(b, " - Color count:    %i (Transparent: #%06lX)", 1 << P.bpc, P.transColor);
+	if(P.color >= ColorYJK || P.color == ColorP6)
+		sprintf(b, " - Color mode:     %s (Transparent: #%06lX)", Colors[P.color].name, P.transColor);
+	else
+		sprintf(b, " - Color count:    %i (Transparent: #%06lX)", 1 << P.bpc, P.transColor);
 	comment(b);
-	sprintf(b, " - Palette mode:   %s [%i:%i]", P.palType == PalMSX1 ? "MSX1" : P.palType == PalMSX2 ? "MSX2" : "Input",
+	sprintf(b, " - Palette mode:   %s [%i:%i]", P.palType == PalMSX1 ? "MSX1" : P.palType == PalMSX2 ? "MSX2" : P.palType == PalCustom ? "Custom" : "Input",
 		P.palOffset, P.palOffset + P.palOutCount - 1);
 	comment(b);
 	if(P.palInCount){
@@ -611,17 +828,78 @@ header(void)
 		strcat(b, ")");
 		comment(b);
 	}
-	comment(" - Compressor:     None");
+	sprintf(b, " - Compressor:     %s", P.comp < 0 ? "None" : pack_name(P.comp));
+	comment(b);
+	if(P.split){
+		sprintf(b, " - Split:          %i bytes", P.split);
+		comment(b);
+	}
 	comment(" - Skip empty:     FALSE");
+}
+
+static void
+writefile(const char *path, const void *data, size_t len)
+{
+	FILE *f = fopen(path, "wb");
+
+	if(f == NULL || fwrite(data, 1, len, f) != len || fclose(f) != 0)
+		fail("cannot write %s", path);
+}
+
+/* out_def.h: NAME_SIZE, NAME_FROM and NAME_UNPACKED of each table */
+static void
+writedef(void)
+{
+	const char *dot = strrchr(P.outFile, '.'), *slash = strrchr(P.outFile, '/');
+	size_t stem = dot != NULL && (slash == NULL || dot > slash) ? (size_t)(dot - P.outFile) : strlen(P.outFile);
+	char *path = xmalloc(stem + 7), name[256];
+	int i, k;
+
+	outLen = 0;
+	add("// %s: the size of each table, and the unpacked data that it has\n#pragma once\n", P.outFile);
+	for(i = 0; i < ntables; i++){
+		for(k = 0; Tables[i].name[k]; k++)
+			name[k] = (char)toupper((unsigned char)Tables[i].name[k]);
+		name[k] = 0;
+		add("\n#define %s_SIZE\t0x%04X\n#define %s_FROM\t0x%04X\n#define %s_UNPACKED\t0x%04X\n", name,
+			(unsigned)Tables[i].len, name, (unsigned)Tables[i].from, name, (unsigned)Tables[i].unpacked);
+	}
+	sprintf(path, "%.*s_def.h", (int)stem, P.outFile);
+	writefile(path, outData, outLen);
+	free(path);
+}
+
+static void
+writetables(void)
+{
+	int i;
+
+	if(!P.bin){
+		writefile(P.outFile, outData, outLen);
+		return;
+	}
+	if(ntables == 1){
+		writefile(P.outFile, Tables[0].data, Tables[0].len);
+		return;
+	}
+	/* out.bin: out_palette.bin, out_Names.bin, out_0.bin... */
+	for(i = 0; i < ntables; i++){
+		const char *suffix = Tables[i].name + strlen(P.tabName);
+		size_t stem = strlen(P.outFile) - 4;
+		char *path = xmalloc(stem + strlen(suffix) + 5);
+
+		sprintf(path, "%.*s%s.bin", (int)stem, P.outFile, suffix);
+		writefile(path, Tables[i].data, Tables[i].len);
+		free(path);
+	}
 }
 
 static void
 writeout(void)
 {
-	FILE *f = fopen(P.outFile, "wb");
-
-	if(f == NULL || fwrite(outData, 1, outLen, f) != outLen || fclose(f) != 0)
-		fail("cannot write %s", P.outFile);
+	writetables();
+	if(P.tabdef)
+		writedef();
 }
 
 /*
@@ -633,16 +911,30 @@ color9(u32 c)
 	return (c & 0x00E0E0E0UL) | 0x00101010UL;
 }
 
-static u8
-nearest(u32 color, const u32 *pal, int count, int offset)
+/* the first color of the palette for the pixels: 0 is for the transparent ones */
+static int
+firstcolor(void)
 {
-	int i, best = 0, bestw = 256 * 4;
-	int r = (int)(color >> 16 & 0xFF), g = (int)(color >> 8 & 0xFF), b = (int)(color & 0xFF);
+	return P.palOffset == 0 && P.bUseTrans ? 1 : P.palOffset;
+}
 
-	/* the last index tried is one past the palette, as the original does */
-	for(i = offset; i <= count + offset; i++){
-		int pr = (int)(pal[i] >> 16 & 0xFF), pg = (int)(pal[i] >> 8 & 0xFF), pb = (int)(pal[i] & 0xFF);
-		int w = abs(pr - r) + abs(pg - g) + abs(pb - b);
+static int
+distance(u32 a, u32 b)
+{
+	return abs((int)(a >> 16 & 0xFF) - (int)(b >> 16 & 0xFF)) + abs((int)(a >> 8 & 0xFF) - (int)(b >> 8 & 0xFF)) +
+		abs((int)(a & 0xFF) - (int)(b & 0xFF));
+}
+
+static const u32 *palette(void);
+
+static u8
+nearest(u32 color)
+{
+	const u32 *pal = palette();
+	int i, best = 0, bestw = 256 * 4;
+
+	for(i = firstcolor(); i < P.palOffset + P.palOutCount; i++){
+		int w = distance(pal[i], color);
 
 		if(w < bestw){
 			bestw = w;
@@ -650,6 +942,12 @@ nearest(u32 color, const u32 *pal, int count, int offset)
 		}
 	}
 	return (u8)best;
+}
+
+static u8
+colorindex(u32 rgb, u32 transRGB)
+{
+	return P.bUseTrans && rgb == transRGB ? 0 : nearest(rgb);
 }
 
 static u8
@@ -686,7 +984,305 @@ grb16(u32 color, int trans, u32 transRGB)
 static const u32 *
 palette(void)
 {
-	return P.palType == PalInput ? CustomPalette : PaletteMSX;
+	return P.palType == PalInput || P.palType == PalCustom ? CustomPalette : P.palType == PalMSX2 ? PaletteMSX2 : PaletteMSX;
+}
+
+/* a color with the bits of the palette: 3 for each component, or 5 */
+static u32
+palettecolor(u32 c)
+{
+	return P.pal24 ? (c & 0xF8F8F8UL) | (c >> 5 & 0x070707UL) : 0xFFFFFF & color9(c);
+}
+
+/*
+ * The palette of an image: its colors if they are not more than n, or else the
+ * n that change the image the least (k-means, from the colors that are the
+ * farthest from the others)
+ */
+struct Color { u32 rgb; int count, near; };
+
+static int
+square(u32 a, u32 b)
+{
+	int r = (int)(a >> 16 & 0xFF) - (int)(b >> 16 & 0xFF), g = (int)(a >> 8 & 0xFF) - (int)(b >> 8 & 0xFF),
+		l = (int)(a & 0xFF) - (int)(b & 0xFF);
+
+	return r * r + g * g + l * l;
+}
+
+/* the nearest of n colors for each color of the image; returns the error, and
+ * in worst the color with the largest one */
+static double
+assign(struct Color *c, int nc, const u32 *pal, int n, int *worst)
+{
+	double total = 0, most = -1;
+	int i, k;
+
+	for(i = 0; i < nc; i++){
+		int best = 0x7FFFFFFF;
+
+		for(k = 0; k < n; k++){
+			int d = square(c[i].rgb, pal[k]);
+
+			if(d < best){
+				best = d;
+				c[i].near = k;
+			}
+		}
+		total += (double)best * c[i].count;
+		if((double)best * c[i].count > most){
+			most = (double)best * c[i].count;
+			*worst = i;
+		}
+	}
+	return total;
+}
+
+static void
+makepalette(const u32 *raw, int imageX, int imageY)
+{
+	static short where[32768];
+	struct Color *c = xmalloc(32768 * sizeof *c);
+	int nc = 0, n = P.palOffset + P.palOutCount - firstcolor(), i, k, turn, worst = 0;
+	u32 pal[64], *out = CustomPalette + firstcolor();
+	double least = 0;
+	size_t p;
+
+	memset(where, -1, sizeof where);
+	for(p = 0; p < (size_t)imageX * imageY; p++){
+		u32 rgb = 0xFFFFFF & raw[p];
+		int key;
+
+		if(P.bUseTrans && rgb == P.transColor)
+			continue;
+		rgb = palettecolor(rgb);
+		key = (int)((rgb >> 9 & 0x7C00) | (rgb >> 6 & 0x3E0) | (rgb >> 3 & 0x1F));
+		if(where[key] < 0){
+			where[key] = (short)nc;
+			c[nc].rgb = rgb;
+			c[nc++].count = 0;
+		}
+		c[where[key]].count++;
+	}
+	for(i = 0; i < 64; i++)
+		pal[i] = 0;
+	if(nc <= n){
+		for(i = 0; i < nc; i++)
+			out[i] = c[i].rgb;
+		free(c);
+		return;
+	}
+	for(i = 0; i < nc; i++)
+		if(c[i].count > c[worst].count)
+			worst = i;
+	for(k = 0; k < n; k++){
+		pal[k] = c[worst].rgb;
+		assign(c, nc, pal, k + 1, &worst);
+	}
+	for(turn = 0; turn < 40; turn++){
+		static double sum[64][4];
+		double e = assign(c, nc, pal, n, &worst);
+		int same = 1;
+
+		if(turn == 0 || e < least){
+			least = e;
+			for(k = 0; k < n; k++)
+				out[k] = pal[k];
+		}
+		memset(sum, 0, sizeof sum);
+		for(i = 0; i < nc; i++){
+			double *s = sum[c[i].near];
+
+			s[0] += (double)(c[i].rgb >> 16 & 0xFF) * c[i].count;
+			s[1] += (double)(c[i].rgb >> 8 & 0xFF) * c[i].count;
+			s[2] += (double)(c[i].rgb & 0xFF) * c[i].count;
+			s[3] += c[i].count;
+		}
+		for(k = 0; k < n; k++){
+			u32 rgb = pal[k];
+
+			if(sum[k][3] > 0)
+				rgb = palettecolor((u32)(sum[k][0] / sum[k][3] + 0.5) << 16 | (u32)(sum[k][1] / sum[k][3] + 0.5) << 8 |
+					(u32)(sum[k][2] / sum[k][3] + 0.5));
+			/* two equal ones: one goes to the color with the largest error */
+			for(i = 0; i < k; i++)
+				if(pal[i] == rgb)
+					break;
+			if(i < k || sum[k][3] == 0){
+				rgb = c[worst].rgb;
+				worst = (worst + 1) % nc;
+			}
+			if(rgb != pal[k])
+				same = 0;
+			pal[k] = rgb;
+		}
+		if(same)
+			break;
+	}
+	free(c);
+}
+
+/* the colors given or made */
+static void
+preparepalette(const u32 *raw, int imageX, int imageY)
+{
+	int i;
+
+	if(P.palType == PalInput)
+		for(i = 0; i < P.palInCount; i++)
+			CustomPalette[i] = palettecolor(P.palInput[i]);
+	else if(P.palType == PalCustom)
+		makepalette(raw, imageX, imageY);
+}
+
+static void
+exportpalette(void)
+{
+	int i, comp = P.comp, split = P.split;
+	char b[64];
+
+	if(P.palType != PalCustom)
+		return;
+	P.comp = -1;
+	P.split = 0;
+	tablebegin("_palette", P.pal24 ? "Palette | Format: [x:3|R:5] [x:3|G:5] [x:3|B:5] (V9990)" :
+		"Palette | Format: [x|R:3|x|B:3] [x:5|G:3] (V9938)");
+	for(i = P.pal16 ? 0 : P.palOffset; i < P.palOffset + P.palOutCount; i++){
+		int r = (int)(CustomPalette[i] >> 16 & 0xFF), g = (int)(CustomPalette[i] >> 8 & 0xFF), l = (int)(CustomPalette[i] & 0xFF);
+
+		linebegin();
+		if(P.pal24){
+			byte1((u8)(r >> 3));
+			byte1((u8)(g >> 3));
+			byte1((u8)(l >> 3));
+		}else{
+			byte1((u8)(r >> 5 << 4 | l >> 5));
+			byte1((u8)(g >> 5));
+		}
+		sprintf(b, "[%2i] #%06lX", i, CustomPalette[i]);
+		lineend(b);
+	}
+	tableend("");
+	P.comp = comp;
+	P.split = split;
+}
+
+/*
+ * YJK (SCREEN 10 to 12) and YUV (V9990): 4 pixels have the same two color
+ * values, and a brightness each
+ *   [Y:5|K low:3] [Y:5|K high:3] [Y:5|J low:3] [Y:5|J high:3]
+ * with a palette: [Y:4|0|...], or [color:4|1|...]
+ * YUV is the same with the green and the blue swapped
+ */
+static int
+clamp(int v, int min, int max)
+{
+	return v < min ? min : v > max ? max : v;
+}
+
+static void
+components(u32 rgb, int yuv, double *c)
+{
+	c[0] = (rgb >> 16 & 0xFF) * 31 / 255.0;
+	c[1] = (rgb >> (yuv ? 0 : 8) & 0xFF) * 31 / 255.0;
+	c[2] = (rgb >> (yuv ? 8 : 0) & 0xFF) * 31 / 255.0;
+}
+
+static double
+error3(const double *a, const double *b)
+{
+	double x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
+
+	return x * x + y * y + z * z;
+}
+
+static void
+encodeyjk(const u32 *rgb, u32 transRGB, u8 *out)
+{
+	int yuv = P.color == ColorYUV || P.color == ColorYUVP, yae = P.color == ColorYJKP || P.color == ColorYUVP;
+	int p, i, n = 0, j0, k0, dj, dk, bestJ = 0, bestK = 0, bestY[4] = { 0 }, index[4] = { 0 }, trans[4], usepal[4] = { 0 };
+	double src[4][3], palerr[4], avg[3] = { 0 }, y0, best = 1e30;
+
+	for(p = 0; p < 4; p++){
+		components(rgb[p], yuv, src[p]);
+		trans[p] = P.bUseTrans && rgb[p] == transRGB;
+		palerr[p] = 1e30;
+		if(trans[p])
+			continue;
+		if(yae)
+			for(i = firstcolor(); i < P.palOffset + P.palOutCount; i++){
+				double c[3], e;
+
+				components(palette()[i], yuv, c);
+				e = error3(src[p], c);
+				if(e < palerr[p]){
+					palerr[p] = e;
+					index[p] = i;
+				}
+			}
+		for(i = 0; i < 3; i++)
+			avg[i] += src[p][i];
+		n++;
+	}
+	memset(out, 0, 4);
+	if(n == 0)
+		return;
+	y0 = (avg[2] / 2 + avg[0] / 4 + avg[1] / 8) / n;
+	j0 = (int)(avg[0] / n - y0 + 100.5) - 100;
+	k0 = (int)(avg[1] / n - y0 + 100.5) - 100;
+	for(dj = -3; dj <= 3; dj++)
+		for(dk = -3; dk <= 3; dk++){
+			int j = clamp(j0 + dj, -32, 31), k = clamp(k0 + dk, -32, 31), y[4] = { 0 }, use[4] = { 0 };
+			double total = 0;
+
+			for(p = 0; p < 4 && total < best; p++){
+				double least = 1e30;
+				int v;
+
+				if(trans[p])
+					continue;
+				for(v = 0; v < 32; v += 1 + yae){
+					double c[3], e;
+
+					c[0] = clamp(v + j, 0, 31);
+					c[1] = clamp(v + k, 0, 31);
+					c[2] = clamp((5 * v - 2 * j - k + 2 + 400) / 4 - 100, 0, 31);
+					e = error3(src[p], c);
+					if(e < least){
+						least = e;
+						y[p] = v;
+					}
+				}
+				use[p] = palerr[p] < least;
+				total += use[p] ? palerr[p] : least;
+			}
+			if(total < best){
+				best = total;
+				bestJ = j;
+				bestK = k;
+				memcpy(bestY, y, sizeof y);
+				memcpy(usepal, use, sizeof use);
+			}
+		}
+	for(p = 0; p < 4; p++){
+		int v = p < 2 ? bestK : bestJ;
+
+		out[p] = (u8)(p & 1 ? v >> 3 & 7 : v & 7);
+		if(!yae)
+			out[p] |= (u8)(bestY[p] << 3);
+		else if(trans[p] || usepal[p])
+			out[p] |= (u8)(index[p] << 4 | 8);
+		else
+			out[p] |= (u8)(bestY[p] >> 1 << 4);
+	}
+}
+
+/* the area of the image with these pixels */
+static void
+checkarea(int x, int y, int sx, int sy, int imageX, int imageY)
+{
+	if(x < 0 || y < 0 || sx <= 0 || sy <= 0 || x + sx > imageX || y + sy > imageY)
+		fail("%i,%i (%ix%i) is outside the image, of %ix%i", x, y, sx, sy, imageX, imageY);
 }
 
 /*
@@ -695,81 +1291,89 @@ palette(void)
 static void
 exportbitmap(u32 *raw, int imageX, int imageY)
 {
-	u32 transRGB = 0xFFFFFF & color9(P.transColor);
+	int full = P.pal24 || P.color == ColorRGB16 || P.color >= ColorYJK;
+	u32 transRGB = full ? P.transColor : 0xFFFFFF & color9(P.transColor), black = full ? 0 : 0xFFFFFF & color9(0);
 	int nx, ny, i, j;
 	size_t k;
 	char b[64];
 
+	if(Colors[P.color].pal)
+		preparepalette(raw, imageX, imageY);
 	for(k = 0; k < (size_t)imageX * imageY; k++)
-		raw[k] = color9(raw[k]);
-	if(P.palType == PalInput)
-		for(i = 0; i < P.palInCount; i++)
-			CustomPalette[i] = color9(P.palInput[i]);
+		raw[k] = 0xFFFFFF & (full ? raw[k] : color9(raw[k]));
 	if(P.sizeX == 0 || P.sizeY == 0){
 		P.posX = P.posY = 0;
 		P.sizeX = imageX;
 		P.sizeY = imageY;
 		P.numX = P.numY = 1;
 	}
+	if(P.color >= ColorYJK && P.sizeX % 4 != 0)
+		fail("-color %s needs a width that is a multiple of 4, not %i", Colors[P.color].name, P.sizeX);
 
 	header();
-	tablebegin(P.tabName, "Data table");
+	tablebegin("", "Data table");
 	for(ny = 0; ny < P.numY; ny++)
 		for(nx = 0; nx < P.numX; nx++){
+			int x0 = P.posX + nx * (P.sizeX + P.gapX), y0 = P.posY + ny * (P.sizeY + P.gapY);
+
+			checkarea(x0, y0, P.sizeX, P.sizeY, imageX, imageY);
 			spriteheader(nx + ny * P.numX);
 			for(j = 0; j < P.sizeY; j++){
-				u8 byte = 0;
+				const u32 *line = raw + (size_t)(y0 + j) * imageX + x0;
+				u8 byte = 0, c;
 
 				linebegin();
+				unit();
 				for(i = 0; i < P.sizeX; i++){
-					long pixel = P.posX + i + (long)nx * (P.sizeX + P.gapX) +
-						(long)(P.posY + j + ny * (P.sizeY + P.gapY)) * imageX;
-					u32 rgb;
-					u8 c;
+					u32 rgb = line[i];
 
-					if(pixel < 0 || pixel >= (long)imageX * imageY)
-						fail("block outside the image");
-					rgb = 0xFFFFFF & raw[pixel];
-					switch(P.bpc){
-					case 16:{
+					switch(P.color){
+					case ColorRGB16:{
 						u16 c16 = grb16(rgb, P.bUseTrans, transRGB);
 
 						byte1((u8)(c16 & 0xFF));
 						byte1((u8)(c16 >> 8));
 						break;
 					}
-					case 8:
+					case ColorRGB8:
 						byte1(grb8(rgb, P.bUseTrans, transRGB));
 						break;
-					case 4:
-						c = P.bUseTrans && rgb == transRGB ? 0 : nearest(rgb, palette(), P.palOutCount, P.palOffset);
-						c &= 0x0F;
+					case ColorP6:
+						byte1(colorindex(rgb, transRGB));
+						break;
+					case ColorP4:
+						c = colorindex(rgb, transRGB) & 0x0F;
 						byte |= (i & 1) == 0 ? (u8)(c << 4) : c;
 						if((i & 1) == 1 || i == P.sizeX - 1){
 							byte1(byte);
 							byte = 0;
 						}
 						break;
-					case 2:
-						c = P.bUseTrans && rgb == transRGB ? 0 : nearest(rgb, palette(), P.palOutCount, P.palOffset);
-						c &= 0x03;
+					case ColorP2:
+						c = colorindex(rgb, transRGB) & 0x03;
 						byte |= (u8)(c << (6 - 2 * (i & 3)));
 						if((i & 3) == 3 || i == P.sizeX - 1){
 							byte1(byte);
 							byte = 0;
 						}
 						break;
-					case 1:
-						/* the bit of a point is its place in the whole image */
-						if(P.bUseTrans ? rgb != transRGB : rgb != 0)
-							byte |= (u8)(1 << (7 - (pixel & 7)));
-						if((pixel & 7) == 7 || i == P.sizeX - 1){
+					case ColorP1:
+						if(P.bUseTrans ? rgb != transRGB : rgb != black)
+							byte |= (u8)(1 << (7 - (i & 7)));
+						if((i & 7) == 7 || i == P.sizeX - 1){
 							bits8(byte);
 							byte = 0;
 						}
 						break;
 					default:
-						fail("-bpc %i not supported", P.bpc);
+						if(i % 4 == 0){
+							u8 out[4];
+							int p;
+
+							encodeyjk(line + i, transRGB, out);
+							for(p = 0; p < 4; p++)
+								byte1(out[p]);
+						}
 					}
 				}
 				lineend("");
@@ -777,6 +1381,346 @@ exportbitmap(u32 *raw, int imageX, int imageY)
 		}
 	sprintf(b, "Total size : %lu bytes", TotalBytes);
 	tableend(b);
+	exportpalette();
+}
+
+/*
+ * Tiles: the area of the options, in tiles of 8x8 pixels
+ */
+static int tilesX, tilesY;
+
+static void
+tilearea(const u32 *raw, int imageX, int imageY)
+{
+	if(P.sizeX == 0 || P.sizeY == 0){
+		P.sizeX = imageX - P.posX;
+		P.sizeY = imageY - P.posY;
+	}
+	if(P.sizeX % 8 != 0 || P.sizeY % 8 != 0)
+		fail("the size must be a multiple of 8 pixels, not %ix%i", P.sizeX, P.sizeY);
+	if(P.numX != 1 || P.numY != 1 || P.nlayers)
+		fail("-num and -l are for the modes bmp and sprt");
+	checkarea(P.posX, P.posY, P.sizeX, P.sizeY, imageX, imageY);
+	tilesX = P.sizeX / 8;
+	tilesY = P.sizeY / 8;
+	preparepalette(raw, imageX, imageY);
+}
+
+static u8
+tilename(int n)
+{
+	if(n + P.offset > 255)
+		fail("more than 256 tiles%s", P.banks == 1 && P.mode == ModeGM2 ? " (-tiles3banks: 256 for each 8 rows)" : "");
+	return (u8)(n + P.offset);
+}
+
+/* the bank of a row of tiles: each third of the screen has its patterns and
+ * its colors */
+static int
+rowbank(int row)
+{
+	return P.banks == 1 ? 0 : row / 8 > 2 ? 2 : row / 8;
+}
+
+static void
+exportnames(const u8 *names)
+{
+	int x, y;
+
+	tablebegin("_Names", "Names table");
+	for(y = 0; y < tilesY; y++){
+		linebegin();
+		unit();
+		for(x = 0; x < tilesX; x++)
+			byte1(names[y * tilesX + x]);
+		lineend("");
+	}
+	tableend("");
+}
+
+/* 8 bytes for each tile: patterns with their points, or one line for a tile */
+static void
+exporttiles(const char *suffix, const char *c, const u8 *data, int num, int points)
+{
+	int i, j;
+	char b[64];
+
+	tablebegin(suffix, c);
+	for(i = 0; i < num; i++){
+		sprintf(b, "Tile[%i] (offset:%i)", i + P.offset, i * 8);
+		comment(b);
+		unit();
+		if(!points)
+			linebegin();
+		for(j = 0; j < 8; j++){
+			if(points){
+				linebegin();
+				bits8(data[i * 8 + j]);
+				lineend("");
+			}else
+				byte1(data[i * 8 + j]);
+		}
+		if(!points)
+			lineend("");
+	}
+	tableend("");
+}
+
+/* the pattern and the colors (high: the points that are set) of 8 pixels: the
+ * two colors with the smallest error. Returns if there were more than two */
+static int
+twocolors(const u32 *px, u8 *pattern, u8 *color)
+{
+	const u32 *pal = palette();
+	int index[8], i, a, b, first = firstcolor(), end = P.palOffset + P.palOutCount, best = 0x7FFFFFFF, c0, c1, num = 1;
+
+	for(i = 0; i < 8; i++)
+		index[i] = colorindex(px[i], P.transColor);
+	c0 = c1 = index[0];
+	for(i = 1; i < 8; i++)
+		if(index[i] != c0 && index[i] != c1){
+			if(num++ == 1)
+				c1 = index[i];
+		}
+	if(num > 2)
+		for(a = 0; a < end; a++){
+			if(a > 0 && a < first)
+				continue;
+			for(b = a + 1; b < end; b++){
+				int e = 0;
+
+				if(b < first)
+					continue;
+				for(i = 0; i < 8 && e < best; i++)
+					if(index[i] == 0 && first > 0)
+						e += a == 0 ? 0 : 0x10000;
+					else{
+						int ea = a == 0 && first > 0 ? 0x10000 : distance(px[i], pal[a]), eb = distance(px[i], pal[b]);
+
+						e += ea < eb ? ea : eb;
+					}
+				if(e < best){
+					best = e;
+					c0 = a;
+					c1 = b;
+				}
+			}
+		}
+	if(c0 > c1){
+		i = c0;
+		c0 = c1;
+		c1 = i;
+	}
+	*pattern = 0;
+	*color = (u8)(c1 << 4 | c0);
+	for(i = 0; i < 8; i++){
+		int set = index[i] == c1;
+
+		if(num > 2 && (index[i] != 0 || first == 0))
+			set = (c0 == 0 && first > 0) || distance(px[i], pal[c1]) < distance(px[i], pal[c0]);
+		if(set && c0 != c1)
+			*pattern |= (u8)(0x80 >> i);
+	}
+	return num > 2;
+}
+
+static void
+exportgm2(const u32 *raw, int imageX, int imageY)
+{
+	static u8 patterns[3][256 * 8], colors[3][256 * 8];
+	int num[3] = { 0 }, x, y, j, b, lines = 0;
+	u8 *names;
+	char suffix[32], c[64];
+
+	tilearea(raw, imageX, imageY);
+	names = xmalloc((size_t)tilesX * tilesY);
+	for(y = 0; y < tilesY; y++)
+		for(x = 0; x < tilesX; x++){
+			u8 p[8], q[8];
+			int n;
+
+			b = rowbank(y);
+			for(j = 0; j < 8; j++){
+				u32 px[8];
+				int i;
+
+				for(i = 0; i < 8; i++)
+					px[i] = 0xFFFFFF & raw[(size_t)(P.posY + y * 8 + j) * imageX + P.posX + x * 8 + i];
+				lines += twocolors(px, &p[j], &q[j]);
+			}
+			for(n = P.unique ? num[b] : 0; n < num[b]; n++)
+				if(memcmp(patterns[b] + n * 8, p, 8) == 0 && memcmp(colors[b] + n * 8, q, 8) == 0)
+					break;
+			names[y * tilesX + x] = tilename(n);
+			if(n == num[b]){
+				memcpy(patterns[b] + n * 8, p, 8);
+				memcpy(colors[b] + n * 8, q, 8);
+				num[b]++;
+			}
+		}
+	if(lines)
+		printf("%s: %i lines of 8 pixels with more than 2 colors: the nearest 2 are used\n", P.inFile, lines);
+
+	header();
+	exportnames(names);
+	for(b = 0; b < P.banks && b * 8 < tilesY; b++){
+		sprintf(suffix, P.banks == 1 ? "_Patterns" : "_Patterns%i", b);
+		sprintf(c, P.banks == 1 ? "Patterns table" : "Patterns table (bank %i)", b);
+		exporttiles(suffix, c, patterns[b], num[b], 1);
+	}
+	for(b = 0; b < P.banks && b * 8 < tilesY; b++){
+		sprintf(suffix, P.banks == 1 ? "_Colors" : "_Colors%i", b);
+		sprintf(c, P.banks == 1 ? "Colors table" : "Colors table (bank %i)", b);
+		exporttiles(suffix, c, colors[b], num[b], 0);
+	}
+	exportpalette();
+	free(names);
+}
+
+/*
+ * GM2i: two frames, each with two colors for a line of 8 pixels. A pixel has
+ * the color between the ones of the two frames: up to 4 in a line
+ */
+static void
+twoframes(const u32 *px, u8 *out)
+{
+	static int error[8][16 * 16];
+	const u32 *pal = palette();
+	int first = firstcolor(), end = P.palOffset + P.palOutCount, a0, a1, b0, b1, i, best = 0x7FFFFFFF, best4[4] = { 0 };
+
+	for(a0 = first; a0 < end; a0++)
+		for(b0 = first; b0 < end; b0++){
+			/* the mean of each component */
+			u32 mix = (pal[a0] & pal[b0]) + ((pal[a0] ^ pal[b0]) >> 1 & 0x7F7F7F);
+
+			for(i = 0; i < 8; i++)
+				error[i][a0 * 16 + b0] = square(px[i], mix);
+		}
+	/* the frames can be swapped: the pair of the second is not before the first */
+	for(a1 = first; a1 < end; a1++)
+		for(a0 = a1; a0 < end; a0++)
+			for(b1 = a1; b1 < end; b1++)
+				for(b0 = b1 == a1 ? a0 : b1; b0 < end; b0++){
+					int e = 0;
+
+					for(i = 0; i < 8 && e < best; i++){
+						const int *r1 = error[i] + a1 * 16, *r0 = error[i] + a0 * 16;
+						int m = r1[b1];
+
+						if(r1[b0] < m) m = r1[b0];
+						if(r0[b1] < m) m = r0[b1];
+						if(r0[b0] < m) m = r0[b0];
+						e += m;
+					}
+					if(e < best){
+						best = e;
+						best4[0] = a1;
+						best4[1] = a0;
+						best4[2] = b1;
+						best4[3] = b0;
+					}
+				}
+	out[0] = out[2] = 0;
+	out[1] = (u8)(best4[0] << 4 | best4[1]);
+	out[3] = (u8)(best4[2] << 4 | best4[3]);
+	for(i = 0; i < 8; i++){
+		int k, m = 0;
+
+		for(k = 1; k < 4; k++)
+			if(error[i][best4[k >> 1] * 16 + best4[2 + (k & 1)]] < error[i][best4[m >> 1] * 16 + best4[2 + (m & 1)]])
+				m = k;
+		if(!(m & 2))
+			out[0] |= (u8)(0x80 >> i);
+		if(!(m & 1))
+			out[2] |= (u8)(0x80 >> i);
+	}
+}
+
+static void
+exportgm2i(const u32 *raw, int imageX, int imageY)
+{
+	static const char *const suffix[4] = { "_pattern1", "_color1", "_pattern2", "_color2" };
+	static const char *const text[4] = { "Frame 1 pattern data", "Frame 1 color data", "Frame 2 pattern data", "Frame 2 color data" };
+	u8 *data[4], *names;
+	int x, y, j, k, num;
+
+	P.banks = 3;
+	tilearea(raw, imageX, imageY);
+	num = tilesX * tilesY;
+	names = xmalloc(num);
+	for(k = 0; k < 4; k++)
+		data[k] = xmalloc(num * 8);
+	for(y = 0; y < tilesY; y++)
+		for(x = 0; x < tilesX; x++){
+			/* every tile is new, from the first of its bank */
+			names[y * tilesX + x] = tilename((y - rowbank(y) * 8) * tilesX + x);
+			for(j = 0; j < 8; j++){
+				static u32 last[8];
+				static u8 out[4];
+				static int have;
+				u32 px[8];
+
+				for(k = 0; k < 8; k++)
+					px[k] = 0xFFFFFF & raw[(size_t)(P.posY + y * 8 + j) * imageX + P.posX + x * 8 + k];
+				if(!have || memcmp(px, last, sizeof px) != 0){
+					twoframes(px, out);
+					memcpy(last, px, sizeof px);
+					have = 1;
+				}
+				for(k = 0; k < 4; k++)
+					data[k][(y * tilesX + x) * 8 + j] = out[k];
+			}
+		}
+	header();
+	exportnames(names);
+	for(k = 0; k < 4; k++)
+		exporttiles(suffix[k], text[k], data[k], num, (k & 1) == 0);
+	exportpalette();
+	for(k = 0; k < 4; k++)
+		free(data[k]);
+	free(names);
+}
+
+/*
+ * Multicolor (SCREEN 3): blocks of 4x4 pixels with one color, the most used
+ * one. A pattern has the blocks of 4 rows of tiles, 2 bytes for each
+ */
+static void
+exportmc(const u32 *raw, int imageX, int imageY)
+{
+	u8 *names, *patterns;
+	int x, y, bx, by, i, j, num;
+
+	tilearea(raw, imageX, imageY);
+	num = (tilesY + 3) / 4 * tilesX;
+	names = xmalloc(tilesX * tilesY);
+	patterns = xmalloc(num * 8);
+	memset(patterns, 0, num * 8);
+	for(y = 0; y < tilesY; y++)
+		for(x = 0; x < tilesX; x++){
+			int n = y / 4 * tilesX + x;
+
+			names[y * tilesX + x] = tilename(n);
+			for(by = 0; by < 2; by++)
+				for(bx = 0; bx < 2; bx++){
+					int count[16] = { 0 }, best = 0;
+
+					for(j = 0; j < 4; j++)
+						for(i = 0; i < 4; i++)
+							count[colorindex(0xFFFFFF & raw[(size_t)(P.posY + y * 8 + by * 4 + j) * imageX +
+								P.posX + x * 8 + bx * 4 + i], P.transColor) & 15]++;
+					for(i = 1; i < 16; i++)
+						if(count[i] > count[best])
+							best = i;
+					patterns[n * 8 + y % 4 * 2 + by] |= (u8)(bx ? best : best << 4);
+				}
+		}
+	header();
+	exportnames(names);
+	exporttiles("_Patterns", "Patterns table", patterns, num, 0);
+	exportpalette();
+	free(names);
+	free(patterns);
 }
 
 /*
@@ -837,7 +1781,7 @@ exportsprite(const u32 *raw, int imageX, int imageY)
 		d->colors[0] = P.transColor;
 	}
 	header();
-	tablebegin(P.tabName, "Sprites table");
+	tablebegin("", "Sprites table");
 	for(ny = 0; ny < P.numY; ny++)
 		for(nx = 0; nx < P.numX; nx++){
 			sprintf(b, "======== Frame[%i]", nx + ny * P.numX);
@@ -854,6 +1798,7 @@ exportsprite(const u32 *raw, int imageX, int imageY)
 						int x = P.posX + nx * (P.sizeX + P.gapX) + L->posX + (int)i * size;
 						int y = P.posY + ny * (P.sizeY + P.gapY) + L->posY + (int)j * size;
 
+						unit();
 						spritedata(L, sid++, x, y, raw, imageX, imageY);
 						if(L->size16){
 							spritedata(L, sid++, x, y + 8, raw, imageX, imageY);
@@ -908,12 +1853,18 @@ main(int argc, char **argv)
 	P.mode = ModeBitmap;
 	P.numX = P.numY = 1;
 	P.bpc = 8;
+	P.color = -1;
 	P.palType = PalMSX1;
 	P.palOutCount = -1;
-	P.palOffset = 1;
+	P.palOffset = -1;
+	P.banks = 1;
+	P.comp = -1;
 	P.bTitle = P.bDate = 1;
 	for(i = 2; i < argc; i++){
 		const char *a = argv[i];
+
+		if(a[0] == '-' && a[1] == '-')
+			a++;
 
 #define NEED(n) if(i + (n) >= argc) fail("%s: missing value", a)
 		if(strcmp(a, "-out") == 0){
@@ -925,12 +1876,17 @@ main(int argc, char **argv)
 		}else if(strcmp(a, "-mode") == 0){
 			NEED(1);
 			i++;
-			if(strcmp(argv[i], "bmp") == 0)
-				P.mode = ModeBitmap;
-			else if(strcmp(argv[i], "sprt") == 0)
-				P.mode = ModeSprite;
-			else
-				fail("-mode %s not supported", argv[i]);
+			{
+				int m;
+
+				for(m = 0; m < COUNT(Screens) && strcmp(argv[i], Screens[m].name) != 0; m++)
+					;
+				if(m == COUNT(Screens))
+					fail("-mode %s not supported", argv[i]);
+				P.mode = Screens[m].mode;
+				if(Screens[m].color >= 0)
+					P.color = Screens[m].color;
+			}
 		}else if(strcmp(a, "-pos") == 0 || strcmp(a, "-size") == 0 || strcmp(a, "-num") == 0 || strcmp(a, "-gap") == 0){
 			int *v = a[1] == 'p' ? &P.posX : a[1] == 's' ? &P.sizeX : a[1] == 'n' ? &P.numX : &P.gapX;
 
@@ -940,6 +1896,62 @@ main(int argc, char **argv)
 		}else if(strcmp(a, "-bpc") == 0){
 			NEED(1);
 			P.bpc = (int)value(argv[++i]);
+			for(P.color = ColorP1; P.color < ColorYJK; P.color++)
+				if(Colors[P.color].bpc == P.bpc && P.color != ColorP6)
+					break;
+			if(P.color == ColorYJK)
+				fail("-bpc %i not supported", P.bpc);
+		}else if(strcmp(a, "-color") == 0){
+			NEED(1);
+			i++;
+			for(P.color = 0; P.color < COUNT(Colors) && strcmp(argv[i], Colors[P.color].name) != 0; P.color++)
+				;
+			if(P.color == COUNT(Colors))
+				fail("-color %s not supported", argv[i]);
+		}else if(strcmp(a, "-paloff") == 0){
+			NEED(1);
+			P.palOffset = (int)value(argv[++i]);
+		}else if(strcmp(a, "-palcount") == 0){
+			NEED(1);
+			P.palOutCount = (int)value(argv[++i]);
+		}else if(strcmp(a, "-pal24") == 0)
+			P.pal24 = 1;
+		else if(strcmp(a, "-pal16") == 0)
+			P.pal16 = 1;
+		else if(strcmp(a, "-tabdef") == 0)
+			P.tabdef = 1;
+		else if(strcmp(a, "-tiles3banks") == 0 || strcmp(a, "-tiles3Banks") == 0)
+			P.banks = 3;
+		else if(strcmp(a, "-tilesunique") == 0 || strcmp(a, "-tilesUnique") == 0)
+			P.unique = 1;
+		else if(strcmp(a, "-offset") == 0){
+			NEED(1);
+			P.offset = (int)value(argv[++i]);
+		}else if(strcmp(a, "-compress") == 0){
+			NEED(1);
+			i++;
+			P.comp = pack_find(argv[i]);
+			if(P.comp < 0 && strcmp(argv[i], "none") != 0)
+				fail("-compress %s not supported", argv[i]);
+		}else if(strcmp(a, "-def") == 0){
+			NEED(1);
+			i++;
+			P.pack.def_value = strcmp(argv[i], "auto") == 0 ? -1 : (int)value(argv[i]) & 0xFF;
+		}else if(strcmp(a, "-nodef") == 0)
+			P.pack.no_def = 1;
+		else if(strcmp(a, "-nozero") == 0)
+			P.pack.no_zero = 1;
+		else if(strcmp(a, "-mask") == 0)
+			P.pack.mask = 1;
+		else if(strcmp(a, "-incsize") == 0)
+			P.pack.with_size = 1;
+		else if(strcmp(a, "-quick") == 0)
+			P.pack.quick = 1;
+		else if(strcmp(a, "-split") == 0){
+			NEED(1);
+			P.split = (int)value(argv[++i]);
+			if(P.split <= 0)
+				fail("-split %s: bad size", argv[i]);
 		}else if(strcmp(a, "-trans") == 0){
 			NEED(1);
 			P.transColor = cvalue(argv[++i]);
@@ -951,18 +1963,19 @@ main(int argc, char **argv)
 				P.palType = PalMSX1;
 			else if(strcmp(argv[i], "msx2") == 0)
 				P.palType = PalMSX2;
+			else if(strcmp(argv[i], "custom") == 0)
+				P.palType = PalCustom;
 			else if(strcmp(argv[i], "input") == 0){
 				int j;
 
 				NEED(1);
 				P.palType = PalInput;
 				P.palInCount = (int)value(argv[++i]);
-				if(P.palInCount > 16)
-					fail("-pal input: at most 16 colors");
+				if(P.palInCount < 1 || P.palInCount > 64)
+					fail("-pal input: 1 to 64 colors");
 				NEED(P.palInCount);
 				for(j = 0; j < P.palInCount; j++)
 					P.palInput[j] = value(argv[++i]);
-				P.palOutCount = P.palInCount;
 			}else
 				fail("-pal %s not supported", argv[i]);
 		}else if(strcmp(a, "-l") == 0){
@@ -1010,22 +2023,44 @@ main(int argc, char **argv)
 	}
 	if(P.outFile == NULL)
 		fail("-out is needed");
-	if(P.palOutCount < 0){
-		if(P.bpc == 2)
-			P.palOutCount = 4 - P.palOffset;
-		else if(P.bpc == 4)
-			P.palOutCount = 16 - P.palOffset;
+	{
+		size_t n = strlen(P.outFile);
+		int max;
+
+		P.bin = n > 4 && strcmp(P.outFile + n - 4, ".bin") == 0;
+		if(P.mode != ModeBitmap)
+			P.color = P.mode == ModeSprite && P.color >= 0 ? P.color : P.mode == ModeSprite ? ColorRGB8 : ColorP4;
+		else if(P.color < 0)
+			P.color = ColorRGB8;
+		P.bpc = Colors[P.color].bpc;
+		max = Colors[P.color].pal;
+		if(P.palType == PalInput && max && P.palInCount > max)
+			fail("-pal input: at most %i colors", max);
+		if((P.color == ColorP2 || P.color == ColorP6) && P.palType != PalInput && P.palType != PalCustom)
+			fail("-color %s needs -pal input or custom", Colors[P.color].name);
+		if(P.palType == PalInput && max)
+			max = P.palInCount;
+		/* the color 0 is the transparent one, but a palette given has it all */
+		if(P.palOffset < 0)
+			P.palOffset = P.palType == PalInput ? 0 : 1;
+		if(P.palOutCount < 0 && max)
+			P.palOutCount = max - P.palOffset;
+		if(max && (P.palOffset + P.palOutCount > max || (Colors[P.color].pal && firstcolor() >= P.palOffset + P.palOutCount)))
+			fail("a palette of %i colors from %i: the last can be %i", P.palOutCount, P.palOffset, max - 1);
+		if(P.pack.no_def && P.pack.def_value)
+			fail("-nodef needs the default value 0");
+		if(P.split && P.pack.no_zero)
+			fail("-nozero cannot be used with -split");
 	}
-	if(P.bpc == 2 && P.palType != PalInput)
-		fail("-bpc 2 needs -pal input");
-	if((P.bpc == 2 || P.bpc == 4) && P.palOutCount > 16)
-		fail("too many palette colors");
 
 	raw = loadpng(P.inFile, &w, &h);
-	if(P.mode == ModeSprite)
-		exportsprite(raw, w, h);
-	else
-		exportbitmap(raw, w, h);
+	switch(P.mode){
+	case ModeSprite: exportsprite(raw, w, h); break;
+	case ModeGM2: exportgm2(raw, w, h); break;
+	case ModeGM2i: exportgm2i(raw, w, h); break;
+	case ModeMC: exportmc(raw, w, h); break;
+	default: exportbitmap(raw, w, h);
+	}
 	writeout();
 	free(raw);
 	return 0;

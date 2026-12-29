@@ -22,10 +22,13 @@ msximg sprites.png -out content/tiles.h -name g_Tiles -mode sprt \
 | `-size x y`, `-num x y` | tamanho e quantidade de blocos |
 | `-gap x y` | espaço entre os blocos |
 | `-mode bmp` | pixels, para os modos bitmap (padrão) |
+| `-mode sc2` a `sc12`, `gm2i` | os dados de um modo de tela, [abaixo](#imagens-inteiras) |
 | `-mode sprt` | padrões 8×8, para sprites e tiles |
 | `-bpc 1\|2\|4\|8\|16` | bits por pixel no `bmp` |
+| `-color p1\|p2\|p4\|p6\|rgb8\|rgb16\|yjk\|yjkp\|yuv\|yuvp` | o formato dos pixels, no lugar de `-bpc` |
 | `-trans 0xRRGGBB` | cor transparente |
-| `-pal msx1\|msx2\|input n c...` | paleta para 2 e 4 bits |
+| `-pal msx1\|msx2\|input n c...\|custom` | paleta; `custom` a calcula a partir da imagem |
+| `-compress formato`, `-split n` | comprime as tabelas e as divide ([abaixo](#dados-comprimidos-e-divididos)) |
 | `-l i8\|i16\|e8\|e16 x y nx ny cores...` | uma camada no `sprt`: os pontos dessas cores (`i`) ou das outras (`e`) |
 | `-copy [arquivo]`, `-nodate`, `-notitle` | comentários do cabeçalho; `-nodate` mantém a saída estável |
 
@@ -40,9 +43,61 @@ msximg data.png -out hero.h -name g_Hero -mode sprt -pos 0 128 -size 16 16 -num 
 ```
 
 As camadas `i16` saem na ordem do VDP (superior esquerdo, inferior esquerdo,
-superior direito, inferior direito), prontas para `VDP_LoadSpritePattern()`. O
-`msximg` não comprime nem calcula paleta otimizada. As cores por linha da SCREEN 2
-precisam vir de outra ferramenta ou ser escritas à mão.
+superior direito, inferior direito), prontas para `VDP_LoadSpritePattern()`.
+
+### Imagens inteiras
+
+`-mode` recebe um modo de tela; `-pos` e `-size` são a área da imagem:
+
+| Modo | Tabelas | Conteúdo |
+|---|---|---|
+| `sc2`, `sc4` (`gm2`) | `_Names`, `_Patterns`, `_Colors` | tiles 8×8 sem repetição, duas cores em cada linha de 8 pixels |
+| `gm2i` | `_Names`, `_pattern1`, `_color1`, `_pattern2`, `_color2` | SCREEN 2 em dois quadros para mostrar alternados: as cores se misturam (a tela treme) |
+| `sc3` (`mc`) | `_Names`, `_Patterns` | blocos de 4×4 pixels |
+| `sc5`, `sc7` | uma | 16 cores |
+| `sc6` | uma | 4 cores; precisa de `-pal input` ou `custom` |
+| `sc8` | uma | 256 cores fixas |
+| `sc12`, e `sc10` com paleta | uma | YJK: 4 pixels dividem o matiz |
+
+Para o V9990, `-color` tem `p2`, `p4`, `p6` (64 cores), `rgb8`, `rgb16`, `yjk`,
+`yjkp`, `yuv` e `yuvp`.
+
+Na SCREEN 2, as linhas com mais de duas cores ficam com as duas melhores, e a
+ferramenta diz quantas são. Uma tela inteira em geral tem mais de 256 tiles:
+`-tiles3banks` dá a cada terço da tela os seus padrões e as suas cores
+(`_Patterns0` a `_Patterns2`). `-offset n` é o número do primeiro tile, e
+`-tilesunique` mantém os tiles repetidos.
+
+`-pal custom` escreve também `_palette`, para `VDP_SetPalette()`:
+
+| Opção | Significado |
+|---|---|
+| `-pal16` | a tabela tem também a cor 0: o padrão de `VDP_USE_PALETTE16` no MSX2 |
+| `-paloff n`, `-palcount n` | primeira cor e quantidade de cores; as outras ficam livres para os sprites |
+| `-pal24` | 5 bits por componente, para `V9_SetPalette()` |
+
+Se a imagem não tem mais cores que a paleta, todas estão lá; senão, ficam as que
+menos a alteram. A cor 0 é a transparente (`-trans`). Não há dithering: faça-o na
+própria imagem.
+
+### Dados comprimidos e divididos
+
+`-compress` recebe um formato do `msxzip` ([Compressão](#compressão)). `-split n`
+divide cada tabela em `nome_0`, `nome_1`..., de no máximo `n` bytes *já comprimidos*
+(`16K` é um segmento), sempre entre duas linhas ou dois tiles. Um nome terminado em
+`.bin` grava só os bytes, um arquivo por tabela, para o `RAWFILES`; `-tabdef`
+acrescenta um `_def.h` com `NOME_SIZE`, `NOME_FROM` (a posição da parte nos dados
+descomprimidos) e `NOME_UNPACKED`.
+
+```sh
+msximg sunset.png -out build/sc12.bin -name sc12 -mode sc12 -compress zx0 -split 16K -tabdef
+```
+
+```c
+ZX0_UnpackToVRAM_128K(parte1, SC12_1_FROM, 0);
+```
+
+`projects/samples/s_image.mk` tem as regras completas.
 
 No Makefile, *depois* do `include`:
 
@@ -114,10 +169,10 @@ tamanho de um arquivo bruto, rode `make clean`.
 | `compress/rle0` | RLE0: sequências de zeros e dados brutos; o mais rápido | `msxzip -rle0` |
 | `compress/rle4` | RLE4: sequências de valores de 4 bits, para imagens de 16 cores | `msxzip -rle4` |
 | `compress/rle8` | RLE8: sequências de bytes | `msxzip -rle8` |
-| `compress/pletter` | Pletter | o próprio |
-| `compress/bitbuster`, `compress/bitbuster2` | Bitbuster 1.2 e 2 | os próprios |
-| `compress/lz48` | LZ48 | o próprio |
-| `compress/zx0` | ZX0; em geral os menores dados | o próprio |
+| `compress/pletter` | Pletter; até 64 KB | `msxzip -pletter` |
+| `compress/bitbuster`, `compress/bitbuster2` | Bitbuster 1.2 e 2 | `msxzip -bitbuster`, `-bitbuster2` |
+| `compress/lz48` | LZ48 | `msxzip -lz48` |
+| `compress/zx0` | ZX0; em geral os menores dados | `msxzip -zx0` |
 
 Cada formato tem as mesmas funções (`ZX0_`, `RLEp_`, `Pletter_`...):
 
@@ -128,14 +183,21 @@ Cada formato tem as mesmas funções (`ZX0_`, `RLEp_`, `Pletter_`...):
 | `ZX0_UnpackToVRAM_128K(source, destLow, destHigh)` | os 128 KB da VRAM; não existe em programas que rodam no MSX1 |
 | `ZX0_UnpackToVRAM(...)` | uma das duas, conforme `COMPRESS_VRAM_ADDR` |
 
-O `msxzip` comprime os formatos RLE:
+O `msxzip` comprime todos eles, então os dados podem sair do `make`. Os dados dos
+compressores dos autores de cada formato também servem.
 
 ```sh
+msxzip -zx0 level.bin -o level.zx0
 msxzip -rlep level.bin -o level.rlep -def auto
 msxzip -rle4 image.bin -o image.rl4
 ```
 
-Os dados terminam com um 0, de que os descompressores precisam. No RLEp, `-def`
+O resultado é descomprimido e comparado antes de ser gravado. O ZX0 procura os
+menores dados: alguns segundos para cada 16 KB; `-quick` procura menos longe, para
+dados maiores. `-incsize` grava o tamanho antes dos dados Pletter, que o
+descompressor não lê.
+
+Os dados RLE terminam com um 0, de que os descompressores precisam. No RLEp, `-def`
 dá o valor padrão (`auto` procura o melhor), `-nodef` acompanha
 `COMPRESS_USE_RLEP_DEFAULT=FALSE`, `-nozero` acompanha
 `COMPRESS_USE_RLEP_FIXSIZE=TRUE` (só para RAM) e `-mask` acompanha
