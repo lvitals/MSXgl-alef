@@ -50,6 +50,7 @@ projects: sdk
 	cd projects/tests/features && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/compress && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/mapper && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
+	cd projects/tests/sound && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 
 sdk: files libs
 
@@ -116,4 +117,5 @@ clean: $(MSXTOOL)
 	$(MSXTOOL) rm projects/template/build projects/template_msx2/build projects/targets/build \
 		projects/samples/build projects/tests/video_frequency/build \
 		projects/tests/regression/build projects/tests/features/build \
-		projects/tests/compress/build projects/tests/mapper/build build $(MSXTOOL)
+		projects/tests/compress/build projects/tests/mapper/build \
+		projects/tests/sound/build build $(MSXTOOL)

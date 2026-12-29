@@ -82,6 +82,14 @@ const struct MusicEntry g_MusicEntry[] =
 	{ "Metal Gear 2 (SCC)",   "mg2.lvm" },
  	{ "Pro Yakyuu (OPL1)",    "proyakyu.lvm" },
  	{ "Xevious (OPL1)",       "xevious.lvm" },
+#if (LVGM_USE_OPL4)
+ 	{ "Eye of Beholder (OPL4)", "beholder.lvm" },
+ 	{ "Sonyc (OPL4)",         "sonyc.lvm" },
+#endif
+#if (LVGM_USE_OPNA)
+ 	{ "Konamic (OPNA)",       "konamic.lvm" },
+ 	{ "Valis 2 (OPNA)",       "valis2.lvm" },
+#endif
  };
 
 // Player button list
@@ -237,6 +245,10 @@ void SetMusic(u8 idx)
 		Print_DrawText(" OPL1");
 	if (LVGM_GetDevices() & LVGM_CHIP_SCC)
 		Print_DrawText(" SCC");
+	if (LVGM_GetDevices() & LVGM_CHIP_OPL4)
+		Print_DrawText(" OPL4");
+	if (LVGM_GetDevices() & LVGM_CHIP_OPNA)
+		Print_DrawText(" OPNA");
 	Print_SetPosition(0, 9);
 	Print_DrawFormat("\x07" "Default   %c %2xh", (LVGM_GetDevices() & LVGM_CHIP_PSG) ? '\x0C' : '\x0B', LVGM_GetDefaultPSGValue());
 
@@ -367,15 +379,7 @@ void main()
 	// Initialize audio chip
 	LVGM_SetNotifyCallback(MusicNotification);
 
-	#if (LVGM_USE_SCC)
-	SCC_Initialize();
-	#endif
-	#if (LVGM_USE_MSXMUSIC)
-	MSXMusic_Initialize();
-	#endif
-	#if (LVGM_USE_MSXAUDIO)
-	MSXAudio_Initialize();
-	#endif
+	LVGM_Initialize(); // Initialize all the sound chips
 
 	// Initialize font
 	Print_SetTextFont(g_Font_MGL_Sample8, 1); // Initialize font

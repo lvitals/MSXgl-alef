@@ -10,9 +10,12 @@
 | Konami SCC | `scc` | 5 de forma de onda | cartucho |
 | MSX-Music (YM2413) | `msx-music` | 9 FM | FM-PAC, alguns MSX2+ |
 | MSX-Audio (Y8950) | `msx-audio` | 9 FM, ADPCM | cartucho |
+| OPL4 (YMF278) | `audio/opl4` | 18 FM, 24 de onda | cartucho Moonsound |
+| OPNA (YM2608) | `audio/opna` | 3 de tom, 6 FM, 6 de ritmo, ADPCM | cartucho Makoto |
 
 Só o PSG está em todos. Detecte os outros: `SCC_Initialize()`,
-`MSXMusic_Detect()`, `MSXAudio_Detect()`.
+`MSXMusic_Detect()`, `MSXAudio_Detect()`, `OPL4_Initialize(modo)`,
+`OPNA_Initialize()`.
 
 ## Escolher o player
 
@@ -20,13 +23,14 @@ Só o PSG está em todos. Detecte os outros: `SCC_Initialize()`,
 |---|---|---|---|
 | `arkos/akg_player` | Arkos Tracker II | PSG | incluídos |
 | `arkos/akm_player` | Arkos Tracker II | PSG, dados menores | incluídos |
-| `arkos/aky_player`, `aky_6ch_player`, `aky_darky_player` | Arkos Tracker II | PSG, dois PSGs, Darky | não |
+| `arkos/aky_player`, `aky_6ch_player`, `aky_darky_player` | Arkos Tracker II | PSG, dois PSGs, Darky | com `AKY_USE_SFX` |
+| `arkos/aky_9ch_player`, `aky_12ch_player` | Arkos Tracker II | PSG e Darky; o mesmo com um PSG externo | com `AKY_USE_SFX` |
 | `pt3/pt3_player` | Vortex Tracker II | PSG | com `ayfx` |
 | `trilo/trilo_scc_player` | Trilo Tracker | SCC e PSG | incluídos |
 | `wyz/wyz_player`, `wyz/wyz_player2` | WYZ Tracker | PSG | incluídos |
 | `ndp/ndp_player` | NDP | PSG | incluídos |
-| `vgm/vgm_player` | gravações VGM | PSG, SCC, FM | não |
-| `vgm/lvgm_player` | lVGM, um VGM mais leve | PSG, SCC, FM | não |
+| `vgm/vgm_player` | gravações VGM | PSG (dois), SCC, FM, OPL4, OPNA | não |
+| `vgm/lvgm_player` | lVGM, um VGM mais leve | PSG (dois), SCC, FM, OPL4, OPNA | não |
 | `ayfx/ayfx_player` | ayFX Editor | PSG | só efeitos |
 | `pcm/pcmenc`, `pcm/pcmplay` | som amostrado | PSG | ocupa a CPU |
 
@@ -103,6 +107,12 @@ outros. Confira no arquivo `.map` que as suas variáveis não chegam lá.
 
 No tracker os efeitos começam em 1; veja `ARKOS_SFX_START_IDX`.
 
+Os players AKY têm efeitos quando o engine é montado com `AKY_USE_SFX=TRUE`:
+`AKY_InitSFX`, `AKY_PlaySFX` e `AKY_StopSFX`, e o mesmo com os prefixos
+`AKY6ch_`, `AKYDarky_`, `AKY9ch_` e `AKY12ch_`. Com vários PSGs, os efeitos tocam
+no último: deixe nele as vozes menos importantes. As variáveis ocupam até 182
+bytes, com 12 canais e efeitos. Exemplo: `s_aky`.
+
 ## Trilo Tracker (SCC)
 
 ```c
@@ -119,6 +129,21 @@ Com `TARGET = ROM_KONAMI_SCC` o chip está no seu próprio cartucho. O exemplo
 completo é o `s_trilo`.
 
 ## VGM e lVGM
+
+`VGM_Initialize` e `LVGM_Initialize` preparam todos os chips que o player pode
+usar, e `VGM_Mute` e `LVGM_Mute` os silenciam. Para saber do que uma música
+precisa antes de tocá-la: `VGM_GetFileChips(dados)` e `LVGM_GetFileDevices(dados)`.
+
+| Dados | VGM | lVGM |
+|---|---|---|
+| segundo PSG | quando `PSG_CHIP` tem dois chips | `LVGM_USE_PSG2` |
+| OPL2, OPL3, OPL4 (Moonsound) | `VGM_USE_OPL4` | `LVGM_USE_OPL4` |
+| OPN, OPNA (Makoto) | `VGM_USE_OPNA` | `LVGM_USE_OPNA` |
+| ADPCM do MSX-Audio | `MSXAUDIO_USE_ADPCM` | `MSXAUDIO_USE_ADPCM` |
+
+Os comandos dos outros chips são pulados. O formato do lVGM está em
+`engine/src/vgm/lvgm.txt`; `LVGM_USE_REPLAY=FALSE` deixa o player menor quando os
+dados não têm o comando "replay" (`FB`). Exemplos: `s_vgm`, `s_vgmfm`, `s_lvgm`.
 
 `VGM_Pause` e `LVGM_Pause` silenciam os chips, e `VGM_Resume` e `LVGM_Resume`
 continuam de onde a música parou. Depois de `VGM_Stop` ou `LVGM_Stop`, retomar
@@ -147,6 +172,58 @@ Essa opção muda o engine: veja [opções do engine](build-system.md#opções-d
 A biblioteca trabalha no modo indireto (`PSG_INDIRECT`): essas funções mudam um
 buffer, e **nada soa até `PSG_Apply()`**, uma vez por quadro. O período é 111861
 dividido pela frequência em Hz: 254 para o Lá 4 (440 Hz).
+
+## Vários PSGs
+
+`PSG_CHIP` é a soma dos chips a usar, até cinco PSGs:
+
+| Valor | Chip | PSGs |
+|---|---|---|
+| `PSG_INTERNAL` | o da máquina | 1 |
+| `PSG_EXTERNAL` | cartucho na porta 10h | 1 |
+| `PSG_DARKY` | cartucho Darky | 2 |
+| `PSG_OPNA` | parte PSG do cartucho Makoto | 1 |
+
+`PSG_BOTH` é `PSG_INTERNAL+PSG_EXTERNAL`. Os PSGs são numerados a partir de 0, na
+ordem da tabela. As funções de registrador e de canal recebem o número do PSG no
+próprio parâmetro:
+
+```c
+PSG_Initialize();                                               // necessária com o Darky e o OPNA
+PSG_SetVolume(PSG_DEVICE_CHAN(1, PSG_CHANNEL_A), 12);           // segundo PSG
+PSG_SetRegister(PSG_DEVICE_REG(2, PSG_REG_NOISE), 10);          // terceiro PSG
+PSG_Apply();                                                    // envia os buffers de todos
+```
+
+Com `PSG_USE_DETECTION=TRUE`, `PSG_DetectDevice(1)` diz se um PSG responde, e
+`PSG_GetPresentChips()` devolve os chips presentes. Os buffers são `g_PSG_Regs`,
+`g_PSG2_Regs`... `g_PSG5_Regs`; ayFX, NDP e WYZ2 podem tocar no segundo.
+
+## Amostras: ADPCM e memória de onda
+
+```c
+MSXAudio_ADPCMLoad(dados, endereco, tamanho);   // MSXAUDIO_USE_ADPCM=TRUE
+OPNA_ADPCMLoad(dados, endereco, tamanho);
+OPNA_ADPCMSetFrequency(16);                     // kHz
+OPNA_ADPCMPlay(endereco, tamanho, FALSE);
+OPL4_WaveLoad(dados, 0x20, 0x0000, bytes);      // a RAM começa em 200000h
+```
+
+Na ADPCM, o endereço e o tamanho são em unidades de 4 bytes. As cargas esperam o
+chip: faça-as antes de a música começar. `MSXAudio_ADPCMLoad` pode ser chamada com
+as interrupções ligadas ou não.
+
+## Medidores de volume
+
+Cada chip pode dizer o que os seus canais tocam: `..._GetChannelCount()`,
+`..._GetChannelType(canal)` e `..._GetChannelVolume(canal)` (0 a 15), para `PSG`,
+`SCC`, `MSXMusic`, `MSXAudio`, `OPL4` e `OPNA`. Monte o engine com
+`PSG_USE_CHANNEL=TRUE`, `SCC_USE_CHANNEL=TRUE` etc. Os canais FM dão 15 quando a
+tecla está ligada, ou esteve desde a última chamada, e 0 nos outros casos.
+
+Essas funções seguem os valores passados a `..._SetRegister`. Um player que
+escreve no chip por conta própria, como o Arkos e o Trilo, não é visto, a não ser
+no PSG em modo direto, cujos registradores são lidos do chip.
 
 ## Música numa ROM com mapper
 

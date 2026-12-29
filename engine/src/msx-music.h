@@ -21,6 +21,17 @@
 
 #include "core.h"
 #include "msx-music_reg.h"
+#include "audio/audio.h"
+
+//-----------------------------------------------------------------------------
+// CHECK OPTIONS
+//-----------------------------------------------------------------------------
+
+// MSXMUSIC_USE_CHANNEL
+#ifndef MSXMUSIC_USE_CHANNEL
+	#warning MSXMUSIC_USE_CHANNEL is not defined in "msxgl_config.h"! Default value will be used: FALSE
+	#define MSXMUSIC_USE_CHANNEL	FALSE
+#endif
 
 //=============================================================================
 // DEFINES
@@ -94,3 +105,37 @@ void MSXMusic_Mute();
 // Resume MSX-Music sound
 void MSXMusic_Resume();
 #endif
+
+#if (MSXMUSIC_USE_CHANNEL)
+
+// Group: Channel info
+// These functions require MSXMUSIC_USE_CHANNEL compile option to be set to TRUE.
+
+// Function: MSXMusic_GetChannelCount
+// Get the number of channels (9 FM, 5 rhythm instruments)
+//
+// Return:
+//   Number of channels
+inline u8 MSXMusic_GetChannelCount() { return 14; }
+
+// Function: MSXMusic_GetChannelVolume
+// Get the current volume of a given channel (from the values written with <MSXMusic_SetRegister>)
+//
+// Parameters:
+//   chan - Channel index (0 to 8 for the FM channels, 9 to 13 for the rhythm instruments: bass drum, snare drum, tom-tom, cymbal, hi-hat)
+//
+// Return:
+//   15 when the key is on, or was on since the last call; 0 otherwise
+u8 MSXMusic_GetChannelVolume(u8 chan);
+
+// Function: MSXMusic_GetChannelType
+// Get the type of a given channel
+//
+// Parameters:
+//   chan - Channel index
+//
+// Return:
+//   Channel type (see <CHANNEL_TYPE>)
+inline u8 MSXMusic_GetChannelType(u8 chan) { return (chan < 9) ? CHANNEL_TYPE_FM_INST : CHANNEL_TYPE_FM_RHYTHM; }
+
+#endif // (MSXMUSIC_USE_CHANNEL)

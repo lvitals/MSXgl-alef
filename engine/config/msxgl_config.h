@@ -1067,6 +1067,9 @@
 // - PSG_INTERNAL ................. Use internal PSG chip (port A0-A2)
 // - PSG_EXTERNAL ................. Use external PSG chip (port 10-12)
 // - PSG_BOTH ..................... Use both internal and external PSG chips
+// - PSG_DARKY .................... Use the two PSG chips of the Darky cartridge (port 44-46 and 4C-4E)
+// - PSG_OPNA ..................... Use the PSG part of the YM2608 chip (Makoto cartridge, port 14-15)
+// The chips can be added, up to 5 PSG: PSG_BOTH+PSG_DARKY+PSG_OPNA. Their order is always the one above
 #ifndef PSG_CHIP
 	#define PSG_CHIP					PSG_INTERNAL
 #endif
@@ -1084,15 +1087,30 @@
 #ifndef PSG_USE_RESUME
 	#define PSG_USE_RESUME				TRUE	// Add function to allow playback pause and resume
 #endif
+#ifndef PSG_USE_DETECTION
+	#define PSG_USE_DETECTION			FALSE	// Add functions to detect the PSG chips
+#endif
+#ifndef PSG_USE_CHANNEL
+	#define PSG_USE_CHANNEL				FALSE	// Add functions to get the state of the channels
+#endif
 
 // MSX-Music options
 #ifndef MSXAUDIO_USE_RESUME
 	#define MSXAUDIO_USE_RESUME			TRUE	// Add function to allow playback pause and resume
 #endif
+#ifndef MSXAUDIO_USE_CHANNEL
+	#define MSXAUDIO_USE_CHANNEL		FALSE	// Add functions to get the state of the channels
+#endif
+#ifndef MSXAUDIO_USE_ADPCM
+	#define MSXAUDIO_USE_ADPCM			FALSE	// Add function to load ADPCM samples
+#endif
 
 // MSX-Audio options
 #ifndef MSXMUSIC_USE_RESUME
 	#define MSXMUSIC_USE_RESUME			TRUE	// Add function to allow playback pause and resume
+#endif
+#ifndef MSXMUSIC_USE_CHANNEL
+	#define MSXMUSIC_USE_CHANNEL		FALSE	// Add functions to get the state of the channels
 #endif
 
 // SCC options
@@ -1102,12 +1120,37 @@
 #ifndef SCC_USE_RESUME
 	#define SCC_USE_RESUME				TRUE	// Add function to allow playback pause and resume
 #endif
+#ifndef SCC_USE_CHANNEL
+	#define SCC_USE_CHANNEL				FALSE	// Add functions to get the state of the channels
+#endif
 // - SCC_SLOT_DIRECT .............. Program on a SCC cartridge
 // - SCC_SLOT_FIXED	............... Fixed slot-id (non-expanded second cartridge slot)
 // - SCC_SLOT_USER ................ Defined by the user
 // - SCC_SLOT_AUTO ................ First auto-detected cartridge
 #ifndef SCC_SLOT_MODE
 	#define SCC_SLOT_MODE				SCC_SLOT_AUTO
+#endif
+
+// OPL4 (YMF278, Moonsound) options
+#ifndef OPL4_USE_WAVE
+	#define OPL4_USE_WAVE				TRUE	// Add functions to handle the wave memory
+#endif
+#ifndef OPL4_USE_RESUME
+	#define OPL4_USE_RESUME				TRUE	// Add function to allow playback pause and resume
+#endif
+#ifndef OPL4_USE_CHANNEL
+	#define OPL4_USE_CHANNEL			FALSE	// Add functions to get the state of the channels
+#endif
+
+// OPNA (YM2608, Makoto) options
+#ifndef OPNA_USE_ADPCM
+	#define OPNA_USE_ADPCM				TRUE	// Add functions to load and play ADPCM samples
+#endif
+#ifndef OPNA_USE_RESUME
+	#define OPNA_USE_RESUME				TRUE	// Add function to allow playback pause and resume
+#endif
+#ifndef OPNA_USE_CHANNEL
+	#define OPNA_USE_CHANNEL			FALSE	// Add functions to get the state of the channels
 #endif
 
 // VGM supported chip
@@ -1122,6 +1165,12 @@
 #endif
 #ifndef VGM_USE_SCC
 	#define VGM_USE_SCC					TRUE	// Allow SCC data parsing and audio output
+#endif
+#ifndef VGM_USE_OPL4
+	#define VGM_USE_OPL4				FALSE	// Allow OPL4, OPL3 and OPL2 data parsing and audio output (on OPL4)
+#endif
+#ifndef VGM_USE_OPNA
+	#define VGM_USE_OPNA				FALSE	// Allow OPNA and OPN data parsing and audio output (on OPNA)
 #endif
 
 // PCM-Encoder supported frequency (more than 1 value allowed)
@@ -1152,7 +1201,7 @@
 
 // ayFX options
 // - AYFX_BUFFER_DEFAULT .......... Use PSG module's PSG registers buffer
-// - AYFX_BUFFER_PSG2 ............. Use PSG module's 2nd PSG registers buffer (only if PSG_CHIP == PSG_BOTH)
+// - AYFX_BUFFER_PSG2 ............. Use PSG module's 2nd PSG registers buffer (only if PSG_CHIP has at least 2 chips)
 // - AYFX_BUFFER_PT3 .............. Use PT3 module's PSG registers buffer
 #ifndef AYFX_BUFFER
 	#define AYFX_BUFFER					AYFX_BUFFER_PT3
@@ -1186,13 +1235,19 @@
 	#define LVGM_USE_SCCI				FALSE	// Add parser for Konami SCC+ data
 #endif
 #ifndef LVGM_USE_PSG2
-	#define LVGM_USE_PSG2				FALSE	// Add parser for secondary PSG data
+	#define LVGM_USE_PSG2				FALSE	// Add parser for secondary PSG data (need at least 2 chips in PSG_CHIP)
 #endif
 #ifndef LVGM_USE_OPL4
 	#define LVGM_USE_OPL4				FALSE	// Add parser for OPL4 data
 #endif
+#ifndef LVGM_USE_OPNA
+	#define LVGM_USE_OPNA				FALSE	// Add parser for OPNA data
+#endif
 #ifndef LVGM_USE_NOTIFY
-	#define LVGM_USE_NOTIFY				TRUE	// Add parser for PSG data
+	#define LVGM_USE_NOTIFY				TRUE	// Add notification callback
+#endif
+#ifndef LVGM_USE_REPLAY
+	#define LVGM_USE_REPLAY				TRUE	// Add support for the "replay" compression
 #endif
 
 // WYZ Tracker replayer options
@@ -1212,6 +1267,9 @@
 // Arkos Tracker options
 #ifndef ARKOS_ISR_PROTECTION
 	#define ARKOS_ISR_PROTECTION		TRUE	// Prevent interruption during audio update
+#endif
+#ifndef AKY_USE_SFX
+	#define AKY_USE_SFX					FALSE	// Add sound effects to the AKY replayers
 #endif
 #ifndef ARKOS_SFX_START_IDX
 	#define ARKOS_SFX_START_IDX			0		// Do SFX indexes start at 0 or 1? Default is 0 but Arkos Tracker use 1

@@ -281,10 +281,12 @@
 // AUDIO
 //-----------------------------------------------------------------------------
 
-// PSG_CHIP
-#define PSG_INTERNAL				0 // Use internal PSG chip (port A0-A2)
-#define PSG_EXTERNAL				1 // Use external PSG chip (port 10-12)
-#define PSG_BOTH					2 // Use both internal and external PSG chips
+// PSG_CHIP (the chips can be added: PSG_INTERNAL+PSG_DARKY)
+#define PSG_INTERNAL				1 // Use internal PSG chip (port A0-A2)
+#define PSG_EXTERNAL				2 // Use external PSG chip (port 10-12)
+#define PSG_BOTH					3 // Use both internal and external PSG chips
+#define PSG_DARKY					4 // Use the two PSG chips of the Darky cartridge (port 44-46 and 4C-4E)
+#define PSG_OPNA					8 // Use the PSG part (SSG) of the YM2608 chip (Makoto cartridge, port 14-15)
 
 // PSG_ACCESS
 #define PSG_DIRECT					0 // Function set directly the PSG registers
@@ -313,7 +315,7 @@
 
 // AYFX MODULE
 #define AYFX_BUFFER_DEFAULT			0 // Use PSG module's PSG registers buffer
-#define AYFX_BUFFER_PSG2			1 // Use PSG module's 2nd PSG registers buffer (only if PSG_CHIP == PSG_BOTH)
+#define AYFX_BUFFER_PSG2			1 // Use PSG module's 2nd PSG registers buffer (only if PSG_CHIP has at least 2 chips)
 #define AYFX_BUFFER_PT3				2 // Use PT3 module's PSG registers buffer
 #define AYFX_BUFFER_VGM				AYFX_BUFFER_DEFAULT
 #define AYFX_BUFFER_LVGM			AYFX_BUFFER_DEFAULT

@@ -18,6 +18,17 @@
 //=============================================================================
 
 #include "core.h"
+#include "audio/audio.h"
+
+//-----------------------------------------------------------------------------
+// CHECK OPTIONS
+//-----------------------------------------------------------------------------
+
+// SCC_USE_CHANNEL
+#ifndef SCC_USE_CHANNEL
+	#warning SCC_USE_CHANNEL is not defined in "msxgl_config.h"! Default value will be used: FALSE
+	#define SCC_USE_CHANNEL	FALSE
+#endif
 
 //=============================================================================
 // DEFINES
@@ -180,3 +191,37 @@ inline void SCC_SetVolume(u8 channel, u8 vol) { SCC_SetRegister(SCC_REG_VOL_1 + 
 inline void SCC_SetMixer(u8 mix) { SCC_SetRegister(SCC_REG_MIXER, mix); }
 
 #endif // (SCC_USE_EXTA)
+
+#if (SCC_USE_CHANNEL)
+
+// Group: Channel info
+// These functions require SCC_USE_CHANNEL compile option to be set to TRUE.
+
+// Function: SCC_GetChannelCount
+// Get the number of channels (5)
+//
+// Return:
+//   Number of channels
+inline u8 SCC_GetChannelCount() { return 5; }
+
+// Function: SCC_GetChannelVolume
+// Get the current volume of a given channel (from the values written with <SCC_SetRegister>)
+//
+// Parameters:
+//   chan - Channel index (0 to 4)
+//
+// Return:
+//   Volume from 0 (off) to 15 (max)
+u8 SCC_GetChannelVolume(u8 chan);
+
+// Function: SCC_GetChannelType
+// Get the type of a given channel
+//
+// Parameters:
+//   chan - Channel index
+//
+// Return:
+//   Channel type (see <CHANNEL_TYPE>)
+inline u8 SCC_GetChannelType(u8 chan) { chan; return CHANNEL_TYPE_WAVETABLE; }
+
+#endif // (SCC_USE_CHANNEL)

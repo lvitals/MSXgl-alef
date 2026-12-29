@@ -75,17 +75,19 @@ Headers without a module: `core.h` (types `u8`, `i16`..., macros), `color.h`,
 |---|---|---|
 | `psg` | PSG | `PSG_SetTone`, `PSG_SetVolume`, `PSG_Apply`, `PSG_Mute` |
 | `scc` | Konami SCC | `SCC_Initialize`, `SCC_LoadWaveform`, `SCC_SetFrequency` |
-| `msx-music`, `msx-audio` | FM | `..._Detect`, `..._SetRegister`, `..._Mute` |
+| `msx-music`, `msx-audio` | FM | `..._Detect`, `..._SetRegister`, `..._Mute`, `MSXAudio_ADPCMLoad` |
+| `audio/opl4` | Moonsound (OPL2/3/4) | `OPL4_Initialize`, `OPL4_SetWaveRegister`, `OPL4_WaveLoad`, `OPL4_Mute` |
+| `audio/opna` | Makoto (OPN, OPNA) | `OPNA_Initialize`, `OPNA_SetRegister`, `OPNA_ADPCMPlay`, `OPNA_Mute` |
 | `arkos/akg_player` | Arkos, general | `AKG_Play`, `AKG_Update`, `AKG_PlaySFX` |
 | `arkos/akm_player` | Arkos, small | `AKM_Play`, `AKM_Update`, `AKM_PlaySFX` |
-| `arkos/aky_player`, `arkos/aky_6ch_player`, `arkos/aky_darky_player` | Arkos, fast | `AKY_Play`, `AKY_Update` |
+| `arkos/aky_player`, `arkos/aky_6ch_player`, `arkos/aky_9ch_player`, `arkos/aky_12ch_player`, `arkos/aky_darky_player` | Arkos, fast | `AKY_Play`, `AKY_Update`, `AKY_PlaySFX` |
 | `ayfx/ayfx_player` | sound effects | `ayFX_InitBank`, `ayFX_PlayBank`, `ayFX_Update` |
 | `standalone/ayfx_player` | the same, instead of the former | |
 | `pt3/pt3_player` | Vortex Tracker | `PT3_InitSong`, `PT3_Decode`, `PT3_UpdatePSG` |
 | `trilo/trilo_scc_player` | Trilo Tracker | `TriloSCC_LoadMusic`, `TriloSCC_Update`, `TriloSFX_Play` |
 | `wyz/wyz_player`, `wyz/wyz_player2` | WYZ Tracker (choose one) | `WYZ_Initialize`, `WYZ_Decode` |
 | `ndp/ndp_player` | NDP | `NDP_SetMusicData`, `NDP_Play`, `NDP_Update` |
-| `vgm/vgm_player`, `vgm/lvgm_player` | recordings | `VGM_Play`, `VGM_Decode`; `LVGM_Play`, `LVGM_Decode` |
+| `vgm/vgm_player`, `vgm/lvgm_player` | recordings | `VGM_Initialize`, `VGM_Play`, `VGM_Decode`; `LVGM_Initialize`, `LVGM_Play`, `LVGM_Decode` |
 | `pcm/pcmenc`, `pcm/pcmplay` | samples | `PCM_Play_8K`, `PCM_Play` |
 
 ## Compression

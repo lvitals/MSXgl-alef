@@ -39,6 +39,10 @@ u8 g_SCC_MixerBackup;
 	u8 g_SCC_SlotId = SLOT_NOTFOUND;
 #endif
 
+#if (SCC_USE_CHANNEL)
+u8 g_SCC_ChanCopy[6]; // Copy of the volumes and the mixer
+#endif
+
 //=============================================================================
 // FUNCTIONS
 //=============================================================================
@@ -319,6 +323,12 @@ void SCC_SetRegister(u8 reg, u8 value)
 	if (reg == SCC_REG_MIXER)
 		g_SCC_MixerBackup = value;
 	#endif
+
+	#if (SCC_USE_CHANNEL)
+	u8 i = reg - SCC_REG_VOL_1;
+	if (i < 6)
+		g_SCC_ChanCopy[i] = value;
+	#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -341,6 +351,10 @@ void SCC_Mute()
 	#else
 		BIOS_InterSlotWrite(SCC_SLOT, SCC_ADDR_MIXER, 0x00);
 	#endif
+
+	#if (SCC_USE_CHANNEL)
+	g_SCC_ChanCopy[5] = 0;
+	#endif
 }
 
 #if (SCC_USE_RESUME)
@@ -352,6 +366,10 @@ void SCC_Resume()
 		Poke(SCC_ADDR_MIXER, g_SCC_MixerBackup);
 	#else
 		BIOS_InterSlotWrite(SCC_SLOT, SCC_ADDR_MIXER, g_SCC_MixerBackup);
+	#endif
+
+	#if (SCC_USE_CHANNEL)
+	g_SCC_ChanCopy[5] = g_SCC_MixerBackup;
 	#endif
 }
 #endif
@@ -390,3 +408,14 @@ void SCC_SetFrequency(u8 channel, u16 freq)
 }
 
 #endif // (SCC_USE_EXTA)
+
+#if (SCC_USE_CHANNEL)
+//-----------------------------------------------------------------------------
+// Get the current volume of a given channel
+u8 SCC_GetChannelVolume(u8 chan)
+{
+	if (!(g_SCC_ChanCopy[5] & (1 << chan))) // Disabled in the mixer
+		return 0;
+	return g_SCC_ChanCopy[chan] & 0x0F;
+}
+#endif

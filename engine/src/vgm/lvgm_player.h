@@ -45,20 +45,32 @@
 
 // LVGM_USE_PSG2
 #ifndef LVGM_USE_PSG2
-	#warning LVGM_USE_PSG2 is not defined in "msxgl_config.h"! Default value will be used: TRUE
+	#warning LVGM_USE_PSG2 is not defined in "msxgl_config.h"! Default value will be used: FALSE
 	#define LVGM_USE_PSG2			FALSE
 #endif
 
 // LVGM_USE_OPL4
 #ifndef LVGM_USE_OPL4
-	#warning LVGM_USE_OPL4 is not defined in "msxgl_config.h"! Default value will be used: TRUE
+	#warning LVGM_USE_OPL4 is not defined in "msxgl_config.h"! Default value will be used: FALSE
 	#define LVGM_USE_OPL4			FALSE
+#endif
+
+// LVGM_USE_OPNA
+#ifndef LVGM_USE_OPNA
+	#warning LVGM_USE_OPNA is not defined in "msxgl_config.h"! Default value will be used: FALSE
+	#define LVGM_USE_OPNA	FALSE
 #endif
 
 // LVGM_USE_NOTIFY
 #ifndef LVGM_USE_NOTIFY
 	#warning LVGM_USE_NOTIFY is not defined in "msxgl_config.h"! Default value will be used: TRUE
 	#define LVGM_USE_NOTIFY			TRUE
+#endif
+
+// LVGM_USE_REPLAY
+#ifndef LVGM_USE_REPLAY
+	#warning LVGM_USE_REPLAY is not defined in "msxgl_config.h"! Default value will be used: TRUE
+	#define LVGM_USE_REPLAY	TRUE
 #endif
 
 #if (LVGM_USE_PSG)
@@ -72,6 +84,20 @@
 #endif
 #if (LVGM_USE_SCC)
 #include "scc.h"
+#endif
+#if (LVGM_USE_OPL4)
+#include "audio/opl4.h"
+#endif
+#if (LVGM_USE_OPNA)
+#include "audio/opna.h"
+#endif
+
+#if (LVGM_USE_PSG2)
+	#if (!LVGM_USE_PSG)
+		#error LVGM_USE_PSG2 needs LVGM_USE_PSG!
+	#elif (PSG_DEVICE_NUM < 2)
+		#error LVGM_USE_PSG2 needs at least 2 chips in PSG_CHIP!
+	#endif
 #endif
 
 //=============================================================================
@@ -108,8 +134,8 @@ enum LVGM_CHIP
 	LVGM_CHIP_SCC       = 0b00001000, // Include SCC data (K051649)
 	LVGM_CHIP_SCCI      = 0b00010000, // Include SCC+ data (K052539)
 	LVGM_CHIP_PSG2      = 0b00100000, // Include secondary PSG data
-	LVGM_CHIP_7         = 0b01000000, // 
-	LVGM_CHIP_MOONSOUND = 0b10000000, // Include Moonsound data (YMF278/OPL4)
+	LVGM_CHIP_OPL4      = 0b01000000, // Include Moonsound data (YMF278/OPL4)
+	LVGM_CHIP_OPNA      = 0b10000000, // Include Makoto data (YM2608/OPNA)
 	// Alias
 	LVGM_CHIP_AY8910    = LVGM_CHIP_PSG,
 	LVGM_CHIP_YM2413    = LVGM_CHIP_MSXMUSIC,
@@ -118,8 +144,10 @@ enum LVGM_CHIP
 	LVGM_CHIP_OPL1      = LVGM_CHIP_MSXAUDIO,
 	LVGM_CHIP_K051649   = LVGM_CHIP_SCC,
 	LVGM_CHIP_K052539   = LVGM_CHIP_SCCI,
-	LVGM_CHIP_YMF278    = LVGM_CHIP_MOONSOUND,
-	LVGM_CHIP_OPL4      = LVGM_CHIP_MOONSOUND,
+	LVGM_CHIP_YMF278    = LVGM_CHIP_OPL4,
+	LVGM_CHIP_MOONSOUND = LVGM_CHIP_OPL4,
+	LVGM_CHIP_YM2608    = LVGM_CHIP_OPNA,
+	LVGM_CHIP_MAKOTO    = LVGM_CHIP_OPNA,
 };
 
 // LVGM playback state flag
@@ -140,7 +168,10 @@ enum LVGM_OP
 	LVGM_OP_SCC			= 0xF3, // Start of SCC chunk
 	LVGM_OP_SCCI		= 0xF4, // Start of SCC+ chunk
 	LVGM_OP_PSG2		= 0xF5, // Start of secondary PSG chunk
-	LVGM_OP_OPL4		= 0xF7, // Start of Moonsound chunk
+	LVGM_OP_OPL4		= 0xF6, // Start of Moonsound chunk
+	LVGM_OP_OPNA		= 0xF7, // Start of Makoto chunk
+	LVGM_OP_REPLAY		= 0xFB, // Replay data (LVGM_USE_REPLAY)
+	LVGM_OP_WAIT		= 0xFC, // 8-bit wait counter
 	LVGM_OP_NOTIFY		= 0xFD, // Optional markers
 	LVGM_OP_LOOP		= 0xFE, // Loop position
 	LVGM_OP_END			= 0xFF, // End of song
@@ -187,6 +218,10 @@ extern LVGM_NotifyCB g_LVGM_Callback;
 // FUNCTIONS
 //=============================================================================
 
+// Function: LVGM_Initialize
+// Initialize all the sound chips that the replayer can use (see LVGM_USE_*)
+void LVGM_Initialize();
+
 // Function: LVGM_Play
 // Start music playback.
 //
@@ -231,6 +266,10 @@ inline bool LVGM_IsFrequency60Hz() { return (g_LVGM_State & LVGM_STATE_50HZ) == 
 //   FALSE if music is not playing
 inline bool LVGM_IsPlaying() { return g_LVGM_State & LVGM_STATE_PLAY; }
 
+// Function: LVGM_Mute
+// Mute all the sound chips. The playback state is not changed
+void LVGM_Mute();
+
 // Function: LVGM_Resume
 // Resume music playback (after a stop, from the beginning of the music)
 void LVGM_Resume();
@@ -256,6 +295,16 @@ inline void LVGM_SetPointer(const u8* ptr) { g_LVGM_Pointer = ptr; }
 // Return:
 //   Device list (see <LVGM_CHIP>)
 inline u8 LVGM_GetDevices() { return g_LVGM_Devices; }
+
+// Function: LVGM_GetFileDevices
+// Get devices list of a lVGM data without playing it
+//
+// Parameters:
+//   addr - Address of the lVGM data
+//
+// Return:
+//   Device list (see <LVGM_CHIP>)
+inline u8 LVGM_GetFileDevices(const void* addr) { const LVGM_Header* hdr = (const LVGM_Header*)addr; return (hdr->Option & LVGM_OPTION_DEVICE) ? hdr->Device : LVGM_CHIP_PSG; }
 
 // Function: LVGM_IncludePSG
 // Is music including PSG data
@@ -285,6 +334,20 @@ inline bool LVGM_IncludeOPL() { return g_LVGM_Devices & LVGM_CHIP_MSXAUDIO; }
 //   TRUE is current music include SCC data
 inline bool LVGM_IncludeSCC() { return g_LVGM_Devices & LVGM_CHIP_SCC; }
 
+// Function: LVGM_IncludeOPL4
+// Is music including OPL4 data
+//
+// Return:
+//   TRUE is current music include OPL4 data
+inline bool LVGM_IncludeOPL4() { return g_LVGM_Devices & LVGM_CHIP_OPL4; }
+
+// Function: LVGM_IncludeOPNA
+// Is music including OPNA data
+//
+// Return:
+//   TRUE is current music include OPNA data
+inline bool LVGM_IncludeOPNA() { return g_LVGM_Devices & LVGM_CHIP_OPNA; }
+
 // Function: LVGM_GetDefaultPSGValue
 // Get default PSG value used to optimized more commun data
 //
@@ -302,4 +365,3 @@ inline u8 LVGM_GetDefaultPSGValue() { return g_LVGM_PSG_Default; }
 //   cb	- Callback function
 inline void LVGM_SetNotifyCallback(LVGM_NotifyCB cb) { g_LVGM_Callback = cb; }
 #endif
-

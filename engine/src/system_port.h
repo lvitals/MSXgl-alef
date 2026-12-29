@@ -35,6 +35,19 @@
 #define P_PSG_EXT_DATA				0x11   // PSG value write port
 #define P_PSG_EXT_STAT				0x12   // PSG value read port
 
+//=============================================================================
+//
+// OPNA Ports
+//
+//=============================================================================
+
+// Makoto (OPNA/YM2608) I/O ports
+#define P_OPNA_ADDR0				0x14   // Part 0 register index (FM 1-3, SSG, rhythm)
+#define P_OPNA_DATA0				0x15   // Part 0 register data
+#define P_OPNA_ADDR1				0x16   // Part 1 register index (FM 4-6, ADPCM)
+#define P_OPNA_DATA1				0x17   // Part 1 register data
+#define P_OPNA_STATUS				0x16   // Status (read)
+
 
 //=============================================================================
 //
@@ -174,6 +187,17 @@
 // Secondary MSX-Audio I/O ports
 #define P_MSXAUDIO_INDEX2			0xC2 // Register Index
 #define P_MSXAUDIO_DATA2			0xC3 // Register data
+
+// Moonsound (OPL4/YMF278) FM I/O ports
+#define P_OPL4_ADDR0				0xC4 // Part 0 register index
+#define P_OPL4_DATA0				0xC5 // Part 0 register data
+#define P_OPL4_ADDR1				0xC6 // Part 1 register index
+#define P_OPL4_DATA1				0xC7 // Part 1 register data
+#define P_OPL4_STATUS				0xC4 // Status (read)
+
+// Moonsound (OPL4/YMF278) wave I/O ports
+#define P_OPL4_WAV_ADDR				0x7E // Wave register index
+#define P_OPL4_WAV_DATA				0x7F // Wave register data
 
 
 //=============================================================================

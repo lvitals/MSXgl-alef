@@ -34,8 +34,9 @@ TARGET_dos0   = DOS0
 TARGET_dos1   = DOS1
 TARGET_dos2   = DOS2
 
-MODULES = arkos/akg_player arkos/akm_player arkos/aky_6ch_player \
-	arkos/aky_darky_player arkos/aky_player ayfx/ayfx_player bios clock \
+MODULES = arkos/akg_player arkos/akm_player arkos/aky_12ch_player \
+	arkos/aky_6ch_player arkos/aky_9ch_player arkos/aky_darky_player \
+	arkos/aky_player audio/opl4 audio/opna ayfx/ayfx_player bios clock \
 	compress compress/bitbuster compress/bitbuster2 compress/lz48 \
 	compress/pletter compress/rle0 compress/rle4 compress/rle8 \
 	compress/unpack_vram compress/zx0 crypt debug device/joymega device/jsx \

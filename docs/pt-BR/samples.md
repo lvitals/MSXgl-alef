@@ -23,11 +23,12 @@ Bons pontos de partida:
 | scroll e sincronização | `s_scroll` |
 | duas páginas nos modos bitmap | `s_swsprt` |
 | ROMs grandes | `s_mapper`, `s_arkos` |
-| música e efeitos | `s_ayfx`, `s_arkos`, `s_trilo` |
+| música e efeitos | `s_ayfx`, `s_arkos`, `s_aky`, `s_trilo` |
 | menus, textos, gravação | `s_menu`, `s_loc`, `s_save` |
 
 | Sample | O que mostra | Máquina | Formato |
 |---|---|---|---|
+| `s_aky` | players Arkos AKY (3, 6 e 9 canais) com efeitos sonoros | MSX1 | `ROM_ASCII8` |
 | `s_arkos` | players do Arkos Tracker II (AKG, AKM, AKY, AKY 6 canais, Darky) | MSX1 | `ROM_ASCII8` |
 | `s_ayfx` | efeitos sonoros ayFX sobre música PT3 | MSX2 | `ROM_32K` |
 | `s_bios` | chamadas da BIOS | MSX1 | `ROM_32K` |
@@ -80,6 +81,7 @@ Bons pontos de partida:
 | `s_v9990` | VDP V9990 (Graphics 9000) | MSX1 | `ROM_32K` |
 | `s_vdpcmd` | comandos do VDP (MSX2) | MSX2 | `ROM_32K` |
 | `s_vgm` | player de VGM (PSG, SCC, MSX-Music, MSX-Audio) | MSX1 | `ROM_ASCII16` |
+| `s_vgmfm` | player de VGM com os cartuchos Moonsound e Makoto | MSX1 | `ROM_ASCII16` |
 | `s_wavegm` | WaveGame (MSX Pico) | MSX1 | `ROM_32K` |
 | `s_wyz` | player WYZ | MSX1 | `ROM_32K` |
 | `s_wyz2` | player WYZ 2 | MSX1 | `ROM_32K` |
@@ -101,3 +103,4 @@ em `build/s_game_<formato>/`. As opções de mapper do emulador estão em
 | `projects/tests/features` | o mesmo para os recursos acrescentados depois da MSXgl 1.5.3 |
 | `projects/tests/compress` | os descompressores, para RAM e VRAM, com os limites de 16 e 64 KB; dez variantes: formatos e MSX1 ou MSX2 |
 | `projects/tests/mapper` | mappers de 16 bits: segmentos acima de 255 e `set_bank` |
+| `projects/tests/sound` | vários PSGs, chips de som, players VGM e lVGM; seis variantes de opções. Os testes de um chip ausente mostram SKIP |

@@ -30,3 +30,36 @@ void AKY6ch_Play(const void* data);
 // Function: AKY6ch_Update
 // Decode a music frame and update the PSG
 bool AKY6ch_Update();
+
+#if (AKY_USE_SFX)
+// Function: AKY6ch_InitSFX
+// Initialize sound effects. It MUST be called at any time before a first sound effect is triggered.
+// It doesn't matter whether a song is playing or not, but AKY6ch_Play stops the sound effects.
+// Note: The sound effects are mixed into the music by AKY6ch_Update, on the external PSG
+// Note: AKY_USE_SFX need to be set to TRUE to use this function
+//
+// Paramaters:
+//   data	- Address to the sound effects data (data must be export to be used at this exact location)
+//
+// Return:
+//   Number of sound effects in the bank
+u8 AKY6ch_InitSFX(const void* data);
+
+// Function: AKY6ch_PlaySFX
+// Plays a sound effect. If a previous one was already playing on the same channel, it is replaced.
+// Note: AKY_USE_SFX need to be set to TRUE to use this function
+//
+// Paramaters:
+//   sfx	- Sound effect number (first one is ARKOS_SFX_START_IDX)
+//   chan	- The channel where to play the sound effect (0, 1, 2; or ARKOS_CHANNEL_A, ARKOS_CHANNEL_B, ARKOS_CHANNEL_C)
+//   vol	- Inverted volume (0 = full volume, 16 = no sound). Hardware sounds are also lowered.
+void AKY6ch_PlaySFX(u8 sfx, u8 chan, u8 vol);
+
+// Function: AKY6ch_StopSFX
+// Stops a sound effect. Nothing happens if there was no sound effect.
+// Note: AKY_USE_SFX need to be set to TRUE to use this function
+//
+// Paramaters:
+//   chan	- The channel where to stop the sound effect (0, 1, 2; or ARKOS_CHANNEL_A, ARKOS_CHANNEL_B, ARKOS_CHANNEL_C)
+void AKY6ch_StopSFX(u8 chan);
+#endif // (AKY_USE_SFX)

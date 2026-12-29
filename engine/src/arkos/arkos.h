@@ -40,6 +40,12 @@
 	#define ARKOS_SFX_START_IDX		1
 #endif
 
+// AKY_USE_SFX
+#if !defined(AKY_USE_SFX)
+	#warning AKY_USE_SFX is not defined in "msxgl_config.h"! Default value will be used: FALSE
+	#define AKY_USE_SFX				FALSE
+#endif
+
 // ARKOS_USE_EVENT
 #if !defined(ARKOS_USE_EVENT)
 	#warning ARKOS_USE_EVENT is not defined in "msxgl_config.h"! Default value will be used: FALSE

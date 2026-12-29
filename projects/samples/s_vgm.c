@@ -17,7 +17,17 @@
 #if (VGM_USE_MSXAUDIO)
 	#include "msx-audio.h"
 #endif
-#include "s_vgm_rawdef.h"
+#if (VGM_USE_OPL4)
+	#include "audio/opl4.h"
+#endif
+#if (VGM_USE_OPNA)
+	#include "audio/opna.h"
+#endif
+#ifdef SAMPLE_RAWDEF
+	#include SAMPLE_RAWDEF // Another program made with this source (s_vgmfm)
+#else
+	#include "s_vgm_rawdef.h"
+#endif
 
 //=============================================================================
 // DEFINES
@@ -78,6 +88,7 @@ const u8 g_ChrAnim[] = { '|', '\\', '-', '/' };
 // Music list
 const struct MusicEntry g_MusicEntry[] =
 {
+#ifndef SAMPLE_RAWDEF
 	{ "Dragon Slayer 4    ", 0x8000 + PSG_DS4_03_VGM_REL,       PSG_DS4_03_VGM_SEG },
 	{ "Gambare Goemon     ", 0x8000 + PSG_GOEMON_07_VGM_REL,    PSG_GOEMON_07_VGM_SEG },
 	{ "Metal Gear         ", 0x8000 + PSG_METALGEAR_05_VGM_REL, PSG_METALGEAR_05_VGM_SEG },
@@ -87,6 +98,13 @@ const struct MusicEntry g_MusicEntry[] =
 	{ "Final Fantasy (M-M)", 0x8000 + MM_FF_03_VGM_REL,         MM_FF_03_VGM_SEG },
 	{ "Xevious (M-A)      ", 0x8000 + MA_XEVIOUS_01_VGM_REL,    MA_XEVIOUS_01_VGM_SEG },
 	{ "Pro Yakyu (M-A)    ", 0x8000 + MA_PROYAKYU_10_VGM_REL,   MA_PROYAKYU_10_VGM_SEG },
+#else
+	{ "Monkey Isl. (OPL2) ", 0x8000 + OPL2_MONKEYISLAND_11_VGM_REL, OPL2_MONKEYISLAND_11_VGM_SEG },
+	{ "Heretic (OPL3)     ", 0x8000 + OPL3_HERETIC_01_VGM_REL,  OPL3_HERETIC_01_VGM_SEG },
+	{ "Sonyc (OPL4)       ", 0x8000 + OPL4_SONYC_05_VGM_REL,    OPL4_SONYC_05_VGM_SEG },
+	{ "Konamic (OPN)      ", 0x8000 + OPN_KONAMIC_31_VGM_REL,   OPN_KONAMIC_31_VGM_SEG },
+	{ "Valis 2 (OPNA)     ", 0x8000 + OPNA_VALIS2_23_VGM_REL,   OPNA_VALIS2_23_VGM_SEG },
+#endif
 };
 
 // Player button list
@@ -180,6 +198,25 @@ void DrawVGM(const u8* ptr)
 			ptr += 2;
 		}
 		#endif
+		#if (VGM_USE_OPL4)
+		else if (*ptr == VGM_CMD_YMF278) // YMF278B, port pp, write value dd to register aa
+		{
+			Print_DrawFormat("#%2x=%2x", ptr[2], ptr[3]);
+			ptr += 3;
+		}
+		else if ((*ptr == VGM_CMD_YM3812) || (*ptr == VGM_CMD_YMF262_0) || (*ptr == VGM_CMD_YMF262_1))
+		{
+			Print_DrawFormat("#%2x=%2x", ptr[1], ptr[2]);
+			ptr += 2;
+		}
+		#endif
+		#if (VGM_USE_OPNA)
+		else if ((*ptr == VGM_CMD_YM2203) || (*ptr == VGM_CMD_YM2608_0) || (*ptr == VGM_CMD_YM2608_1))
+		{
+			Print_DrawFormat("#%2x=%2x", ptr[1], ptr[2]);
+			ptr += 2;
+		}
+		#endif
 		else if (*ptr == 0x61) // Wait n samples, n can range from 0 to 65535 (approx 1.49 seconds). Longer pauses than this are represented by multiple wait commands.
 		{
 			Print_DrawFormat("W=%4x", *(u16*)(ptr+1));
@@ -233,7 +270,7 @@ void SetMusic(u8 idx)
 	bool ok = VGM_Play(g_MusicEntry[idx].Data, TRUE);
 
 	Print_SetPosition(0, 2);
-	Print_DrawFormat("%i/%i %s", 1 + idx, numberof(g_MusicEntry), g_MusicEntry[idx].Name);
+	Print_DrawFormat("%i/%i %s ", 1 + idx, numberof(g_MusicEntry), g_MusicEntry[idx].Name);
 
 	Print_SetPosition(0, 12);
 	Print_DrawFormat("Ident:   %s   (%x)\n", ok ? "OK" : "Invalide", (u16)&g_VGM_Header->Ident);
@@ -253,6 +290,13 @@ void SetMusic(u8 idx)
 	Print_DrawFormat("YM2413:  %c\n", VGM_ContainsMSXMusic() ? '\x0C' : '\x0B');
 	Print_DrawFormat("Y8950:   %c\n", VGM_ContainsMSXAudio() ? '\x0C' : '\x0B');
 	Print_DrawFormat("K051649: %c\n", VGM_ContainsSCC() ? '\x0C' : '\x0B');
+	#if ((VGM_USE_OPL4) || (VGM_USE_OPNA))
+	u8 chips = VGM_GetFileChips(g_MusicEntry[idx].Data);
+	Print_SetPosition(20, 14);
+	Print_DrawFormat("OPL2-4:  %c", (chips & VGM_CHIP_OPL4) ? '\x0C' : '\x0B');
+	Print_SetPosition(20, 15);
+	Print_DrawFormat("OPN-A:   %c", (chips & VGM_CHIP_OPNA) ? '\x0C' : '\x0B');
+	#endif
 
 	UpdatePlayer();
 }
@@ -347,15 +391,7 @@ void main()
 	VDP_ClearVRAM();
 	VDP_EnableVBlank(TRUE);
 
-	#if (VGM_USE_SCC)
-		SCC_Initialize();
-	#endif
-	#if (VGM_USE_MSXMUSIC)
-		MSXMusic_Initialize();
-	#endif
-	#if (VGM_USE_MSXAUDIO)
-		MSXAudio_Initialize();
-	#endif
+	VGM_Initialize(); // Initialize all the sound chips
 
 	// Initialize font
 	Print_SetTextFont(g_Font_MGL_Sample8, 1); // Initialize font
@@ -369,16 +405,32 @@ void main()
 
 	Print_SetPosition(20, 17);
 	Print_DrawText("Slots: ");
+	#if (VGM_USE_MSXMUSIC)
 	Print_SetPosition(20, 18);
 	Print_DrawText("\x07" "YM2413: ");
 	Print_DrawSlot(g_MSXMusic_SlotId);
+	#endif
+	#if (VGM_USE_MSXAUDIO)
 	Print_SetPosition(20, 19);
 	Print_DrawText("\x07" "Y8950:  ");
 	Print_DrawChar(MSXAudio_Detect() ? '\x0C' : '\x0B');
 	// Print_DrawSlot(g_MSXAudio_SlotId);
+	#endif
+	#if (VGM_USE_SCC)
 	Print_SetPosition(20, 20);
 	Print_DrawText("\x07" "SCC:    ");
 	Print_DrawSlot(SCC_SLOT);
+	#endif
+	#if (VGM_USE_OPL4)
+	Print_SetPosition(20, 18);
+	Print_DrawText("\x07" "OPL4:   ");
+	Print_DrawChar(OPL4_Detect() ? '\x0C' : '\x0B');
+	#endif
+	#if (VGM_USE_OPNA)
+	Print_SetPosition(20, 19);
+	Print_DrawText("\x07" "OPNA:   ");
+	Print_DrawChar(OPNA_Detect() ? '\x0C' : '\x0B');
+	#endif
 
 	// Decode VGM header
 	SetMusic(0);

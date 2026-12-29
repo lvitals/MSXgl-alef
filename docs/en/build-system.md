@@ -143,6 +143,9 @@ Options worth knowing:
 | `GAME_USE_SYNC_50HZ` | `TRUE` | 50 logic frames per second on 60 Hz machines |
 | `PAWN_TILEMAP_SRC`, `PAWN_BORDER_*`, `PAWN_COL_*` | by machine | collisions |
 | `PSG_ACCESS` | `PSG_INDIRECT` | buffer sent by `PSG_Apply()`, or direct |
+| `PSG_CHIP` | `PSG_INTERNAL` | sum of the PSG to use, see [several PSG](audio.md#several-psg) |
+| `AKY_USE_SFX` | `FALSE` | sound effects in the Arkos AKY players |
+| `VGM_USE_*`, `LVGM_USE_*` | common chips | chips of the VGM and lVGM players |
 | `AYFX_BUFFER` | `AYFX_BUFFER_PT3` | where the effects are written |
 | `ARKOS_BUFFER_ADDR` | by machine | variables of the Arkos players |
 | `SCROLL_SRC_*`, `SCROLL_DST_*` | 128×24, 32×20 | map and window of the scroll |

@@ -18,6 +18,7 @@ build/
 !**/content/**/*.bin
 !engine/lib/*.bin
 !tools/dos/*
+!projects/tests/compress/runs.bin
 
 # msxtool of the build, made beside its source
 tools/msxtool/msxtool

@@ -22,6 +22,7 @@
 
 // 40H W: Using 170 as ID to enable Darky switched I/O 41H..4FH
 #define P_DARKY_ENABLE				0x40
+#define DARKY_ID					170
 
 // 41H RW: CPLD control register
 #define P_DARKY_CPLD				0x41

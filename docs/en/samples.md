@@ -24,11 +24,12 @@ Good starting points:
 | scrolling and synchronization | `s_scroll` |
 | double buffer in bitmap modes | `s_swsprt` |
 | large ROMs | `s_mapper`, `s_arkos` |
-| music and effects | `s_ayfx`, `s_arkos`, `s_trilo` |
+| music and effects | `s_ayfx`, `s_arkos`, `s_aky`, `s_trilo` |
 | menus, texts, saves | `s_menu`, `s_loc`, `s_save` |
 
 | Sample | Shows | Machine | Format |
 |---|---|---|---|
+| `s_aky` | Arkos AKY players (3, 6 and 9 channels) with sound effects | MSX1 | `ROM_ASCII8` |
 | `s_arkos` | Arkos Tracker II players (AKG, AKM, AKY, 6-channel AKY, Darky) | MSX1 | `ROM_ASCII8` |
 | `s_ayfx` | ayFX sound effects over PT3 music | MSX2 | `ROM_32K` |
 | `s_bios` | BIOS calls | MSX1 | `ROM_32K` |
@@ -81,6 +82,7 @@ Good starting points:
 | `s_v9990` | V9990 (Graphics 9000) | MSX1 | `ROM_32K` |
 | `s_vdpcmd` | VDP commands | MSX2 | `ROM_32K` |
 | `s_vgm` | VGM player (PSG, SCC, MSX-Music, MSX-Audio) | MSX1 | `ROM_ASCII16` |
+| `s_vgmfm` | VGM player with the Moonsound and Makoto cartridges | MSX1 | `ROM_ASCII16` |
 | `s_wavegm` | WaveGame | MSX1 | `ROM_32K` |
 | `s_wyz` | WYZ player | MSX1 | `ROM_32K` |
 | `s_wyz2` | WYZ player 2 | MSX1 | `ROM_32K` |
@@ -102,3 +104,4 @@ Good starting points:
 | `projects/tests/features` | the same for the features added after MSXgl 1.5.3 |
 | `projects/tests/compress` | the unpackers, to RAM and to VRAM, with the limits of 16 and 64 KB; ten variants: formats and MSX1 or MSX2 |
 | `projects/tests/mapper` | 16-bit mappers: segments above 255 and `set_bank` |
+| `projects/tests/sound` | several PSG, sound chips, VGM and lVGM players; six variants of the options. The tests of a chip that is not there show SKIP |

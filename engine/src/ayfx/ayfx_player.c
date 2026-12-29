@@ -67,6 +67,9 @@ callback ayFX_Finish = ayFX_Mute;
 #if (AYFX_BUFFER == AYFX_BUFFER_DEFAULT)
 	#define AYREGS					g_PSG_Regs
 #elif (AYFX_BUFFER == AYFX_BUFFER_PSG2)
+	#if (PSG_DEVICE_NUM < 2)
+		#error AYFX_BUFFER_PSG2 needs at least 2 chips in PSG_CHIP!
+	#endif
 	#define AYREGS					g_PSG2_Regs
 #elif (AYFX_BUFFER == AYFX_BUFFER_PT3)
 	#define AYREGS					PT3_Regs

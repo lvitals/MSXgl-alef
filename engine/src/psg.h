@@ -24,6 +24,30 @@
 #include "core.h"
 #include "system_port.h"
 #include "psg_reg.h"
+#include "audio/audio.h"
+
+//-----------------------------------------------------------------------------
+// CHECK OPTIONS
+//-----------------------------------------------------------------------------
+
+// PSG_USE_DETECTION
+#ifndef PSG_USE_DETECTION
+	#warning PSG_USE_DETECTION is not defined in "msxgl_config.h"! Default value will be used: FALSE
+	#define PSG_USE_DETECTION		FALSE
+#endif
+
+// PSG_USE_CHANNEL
+#ifndef PSG_USE_CHANNEL
+	#warning PSG_USE_CHANNEL is not defined in "msxgl_config.h"! Default value will be used: FALSE
+	#define PSG_USE_CHANNEL			FALSE
+#endif
+
+#if ((PSG_CHIP) & PSG_DARKY)
+	#include "device/darky.h"
+#endif
+#if ((PSG_CHIP) & PSG_OPNA)
+	#include "audio/opna_reg.h"
+#endif
 
 //=============================================================================
 // DEFINES
@@ -32,28 +56,52 @@
 #define PSG_REG(a)				((a) & 0x0F)
 #define PSG_CHAN(a)				((a) & 0x03)
 
-// Ports
-#if (PSG_CHIP == PSG_INTERNAL)
+// Number of PSG of each chip, and index of the first one
+#define PSG_INTERNAL_NUM		(((PSG_CHIP) & PSG_INTERNAL) ? 1 : 0)
+#define PSG_EXTERNAL_NUM		(((PSG_CHIP) & PSG_EXTERNAL) ? 1 : 0)
+#define PSG_DARKY_NUM			(((PSG_CHIP) & PSG_DARKY) ? 2 : 0)
+#define PSG_OPNA_NUM			(((PSG_CHIP) & PSG_OPNA) ? 1 : 0)
+#define PSG_INTERNAL_IDX		0
+#define PSG_EXTERNAL_IDX		(PSG_INTERNAL_IDX + PSG_INTERNAL_NUM)
+#define PSG_DARKY_IDX			(PSG_EXTERNAL_IDX + PSG_EXTERNAL_NUM)
+#define PSG_OPNA_IDX			(PSG_DARKY_IDX + PSG_DARKY_NUM)
+
+// Number of PSG (1 to 5)
+#define PSG_DEVICE_NUM			(PSG_OPNA_IDX + PSG_OPNA_NUM)
+#if (PSG_DEVICE_NUM == 0)
+	#error PSG_CHIP must have at least one chip!
+#endif
+
+// Register and channel of a given PSG (0 to PSG_DEVICE_NUM-1), for the functions with a `reg` or `chan` parameter
+#define PSG_DEVICE_REG(dev, a)	(((dev) << 4) | PSG_REG(a))
+#define PSG_DEVICE_CHAN(dev, a)	(((dev) << 4) | PSG_CHAN(a))
+
+// Ports of the first PSG
+#if ((PSG_CHIP) & PSG_INTERNAL)
 	#define PSG_PORT_REG		P_PSG_REGS     //< Used to select a specific register by writing its number (0 to 15)
 	#define PSG_PORT_WRITE		P_PSG_DATA     //< Used to write to any register once it has been selected by the Address Port.	
 	#define PSG_PORT_READ		P_PSG_STAT     //< Used to read any register once it has been selected by the Address Port.
 	
-#elif (PSG_CHIP == PSG_EXTERNAL)
-	#define PSG_PORT_REG		P_PSG_EXT_REGS //< Used to select a specific register by writing its number (0 to 15)
-	#define PSG_PORT_WRITE		P_PSG_EXT_DATA //< Used to write to any register once it has been selected by the Address Port.	
-	#define PSG_PORT_READ		P_PSG_EXT_STAT //< Used to read any register once it has been selected by the Address Port.
+#elif ((PSG_CHIP) & PSG_EXTERNAL)
+	#define PSG_PORT_REG		P_PSG_EXT_REGS
+	#define PSG_PORT_WRITE		P_PSG_EXT_DATA
+	#define PSG_PORT_READ		P_PSG_EXT_STAT
 
-#elif (PSG_CHIP == PSG_BOTH)
-	// Primary PSG
-	#define PSG_PORT_REG		P_PSG_REGS
-	#define PSG_PORT_WRITE		P_PSG_DATA
-	#define PSG_PORT_READ		P_PSG_STAT
-	// Secondary PSG
-	#define PSG2_PORT_REG		P_PSG_EXT_REGS
-	#define PSG2_PORT_WRITE		P_PSG_EXT_DATA
-	#define PSG2_PORT_READ		P_PSG_EXT_STAT
-	#define PSG2_REG(a)			(PSG_REG(a) | 0x80)
-	#define PSG2_CHAN(a)		(PSG_CHAN(a) | 0x80)
+#elif ((PSG_CHIP) & PSG_DARKY)
+	#define PSG_PORT_REG		P_DARKY_PSG1_IDX
+	#define PSG_PORT_WRITE		P_DARKY_PSG1_DATA
+	#define PSG_PORT_READ		P_DARKY_PSG1_READ
+
+#else // PSG_OPNA
+	#define PSG_PORT_REG		P_OPNA_ADDR0
+	#define PSG_PORT_WRITE		P_OPNA_DATA0
+	#define PSG_PORT_READ		P_OPNA_DATA0
+#endif
+
+#if (PSG_DEVICE_NUM > 1)
+	// Second PSG
+	#define PSG2_REG(a)			PSG_DEVICE_REG(1, a)
+	#define PSG2_CHAN(a)		PSG_DEVICE_CHAN(1, a)
 #endif
 
 // Channels
@@ -127,10 +175,20 @@ typedef struct PSG_Data
 	u8		IOPortB;	// 1
 } PSG_Data;
 
+// Registers buffer of each PSG
 #if (PSG_ACCESS == PSG_INDIRECT)
 extern PSG_Data g_PSG_Regs;
-#if (PSG_CHIP == PSG_BOTH)
+#if (PSG_DEVICE_NUM > 1)
 extern PSG_Data g_PSG2_Regs;
+#endif
+#if (PSG_DEVICE_NUM > 2)
+extern PSG_Data g_PSG3_Regs;
+#endif
+#if (PSG_DEVICE_NUM > 3)
+extern PSG_Data g_PSG4_Regs;
+#endif
+#if (PSG_DEVICE_NUM > 4)
+extern PSG_Data g_PSG5_Regs;
 #endif
 #endif
 
@@ -138,13 +196,54 @@ extern PSG_Data g_PSG2_Regs;
 // FUNCTIONS
 //=============================================================================
 
+// Group: Core
+
+// Function: PSG_Initialize
+// Initialize the PSG chips
+// Must be called before any other function when PSG_CHIP has PSG_DARKY (enable the ports of the cartridge)
+// or PSG_OPNA (set the clock of its PSG part)
+#if ((PSG_CHIP) & (PSG_DARKY + PSG_OPNA))
+void PSG_Initialize();
+#else
+inline void PSG_Initialize() {}
+#endif
+
+// Function: PSG_GetDeviceNum
+// Get the number of PSG handled by the module (see PSG_CHIP)
+//
+// Return:
+//   Number of PSG (1 to 5)
+inline u8 PSG_GetDeviceNum() { return PSG_DEVICE_NUM; }
+
+#if (PSG_USE_DETECTION)
+// Function: PSG_DetectDevice
+// Check if a given PSG is present. The internal PSG is always present
+// This function requires PSG_USE_DETECTION compile option to be set to TRUE.
+// Interruptions are enabled on exit
+//
+// Parameters:
+//   dev - Index of the PSG (0 to PSG_DEVICE_NUM-1; or PSG_INTERNAL_IDX, PSG_EXTERNAL_IDX, PSG_DARKY_IDX, PSG_OPNA_IDX)
+//
+// Return:
+//   FALSE if the PSG doesn't answer
+bool PSG_DetectDevice(u8 dev);
+
+// Function: PSG_GetPresentChips
+// Get the chips of PSG_CHIP that are present
+// This function requires PSG_USE_DETECTION compile option to be set to TRUE.
+//
+// Return:
+//   Combination of PSG_INTERNAL, PSG_EXTERNAL, PSG_DARKY and PSG_OPNA
+u8 PSG_GetPresentChips();
+#endif
+
 // Group: Register
 
 // Function: PSG_SetRegister
 // Set the value of a given register
 //
 // Parameters:
-//   reg   - Register to set
+//   reg   - Register to set. With several PSG, use PSG_DEVICE_REG(dev, reg)
 //   value - Value to set
 void PSG_SetRegister(u8 reg, u8 value);
 
@@ -152,13 +251,15 @@ void PSG_SetRegister(u8 reg, u8 value);
 // Get the value of a given register
 //
 // Parameters:
-//   reg - Register to get
+//   reg - Register to get. With several PSG, use PSG_DEVICE_REG(dev, reg)
 //
 // Return:
 //   Value of the register
 u8 PSG_GetRegister(u8 reg);
 
 // Group: Helper
+// With several PSG, the channel can be from any of them: use PSG_DEVICE_CHAN(dev, chan).
+// The functions without channel are for the first PSG: use PSG_SetRegister for the other ones.
 #if (PSG_USE_EXTRA)
 // Function: PSG_SetTone
 // Set the tone period of a given channel (tone generator control register)
@@ -243,12 +344,12 @@ inline void PSG_SetNote(u8 chan, u8 note, u8 octave) { PSG_SetTone(chan, g_PSG_N
 #endif //(PSG_USE_EXTRA)
 
 // Function: PSG_Mute
-// Silent the PSG (set according registers)
+// Silent all the PSG (set according registers)
 void PSG_Mute();
 
 #if (PSG_USE_RESUME)
 // Function: PSG_Resume
-// Resume PSG sound
+// Resume the sound of all the PSG
 void PSG_Resume();
 #endif
 
@@ -257,9 +358,41 @@ void PSG_Resume();
 // Group: Indirect
 
 // Function: PSG_Apply
-// Send data to PSG registers #0 to #13
+// Send data to registers #0 to #13 of all the PSG
 void PSG_Apply();
 
 #endif
 
+#if (PSG_USE_CHANNEL)
 
+// Group: Channel info
+// These functions require PSG_USE_CHANNEL compile option to be set to TRUE.
+
+// Function: PSG_GetChannelCount
+// Get the number of channels of all the PSG (3 for each)
+//
+// Return:
+//   Number of channels
+inline u8 PSG_GetChannelCount() { return PSG_DEVICE_NUM * 3; }
+
+// Function: PSG_GetChannelVolume
+// Get the current volume of a given channel
+//
+// Parameters:
+//   chan - Channel index (0 to 2 for the first PSG, 3 to 5 for the second, etc.)
+//
+// Return:
+//   Volume from 0 (off) to 15 (max). Always 15 when the channel uses the envelope
+u8 PSG_GetChannelVolume(u8 chan);
+
+// Function: PSG_GetChannelType
+// Get the type of a given channel
+//
+// Parameters:
+//   chan - Channel index
+//
+// Return:
+//   Channel type (always CHANNEL_TYPE_TONE)
+inline u8 PSG_GetChannelType(u8 chan) { chan; return CHANNEL_TYPE_TONE; }
+
+#endif // (PSG_USE_CHANNEL)
