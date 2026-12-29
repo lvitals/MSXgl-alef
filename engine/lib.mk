@@ -37,7 +37,8 @@ TARGET_dos2   = DOS2
 MODULES = arkos/akg_player arkos/akm_player arkos/aky_6ch_player \
 	arkos/aky_darky_player arkos/aky_player ayfx/ayfx_player bios clock \
 	compress compress/bitbuster compress/bitbuster2 compress/lz48 \
-	compress/pletter compress/zx0 crypt debug device/joymega device/jsx \
+	compress/pletter compress/rle0 compress/rle4 compress/rle8 \
+	compress/unpack_vram compress/zx0 crypt debug device/joymega device/jsx \
 	device/lightgun device/msx-hid device/ninjatap device/pac device/paddle \
 	device/printer dos dos_mapper draw fsm game/bitfield game/menu game/pawn \
 	game/sequence game/state input input_manager localize math memory \
@@ -45,7 +46,7 @@ MODULES = arkos/akg_player arkos/akm_player arkos/aky_6ch_player \
 	network/obsonet pcm/pcmenc pcm/pcmplay print psg pt3/pt3_player scc \
 	scroll sprite_fx string system tile tool/disk_save tool/file tool/jis \
 	tool/kanji tool/mem_op tool/qrcode tool/reg tool/sign tool/tcl \
-	tool/zx0_vram trilo/trilo_scc_player v9990 vdp vgm/lvgm_player \
+	trilo/trilo_scc_player v9990 vdp vgm/lvgm_player \
 	vgm/vgm_player wyz/wyz_player \
 	joystick keyboard mouse standalone/ayfx_player tool/qrcode_tiny \
 	wyz/wyz_player2

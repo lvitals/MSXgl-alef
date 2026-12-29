@@ -25,7 +25,7 @@ sudo make install
 ```
 
 The SDK goes to `PREFIX/lib/msxgl` and the tools (`msxtool`, `msxdsk`,
-`msximg`, `msxloc`) to `PREFIX/bin`. `PREFIX` is where the `alefc` in use is
+`msximg`, `msxloc`, `msxzip`) to `PREFIX/bin`. `PREFIX` is where the `alefc` in use is
 installed. `DESTDIR` stages a package:
 
 ```sh

@@ -190,6 +190,7 @@ make MACHINE=2 VIDEO_FREQ=50HZ BUILD=build/pal
 | `msxdsk` | imagem de disco FAT12: `msxdsk -o out.dsk [-size 720\|360] [-boot arquivo] [-n NOME] arquivos...` |
 | `msximg` | PNG para tabelas C ([Recursos](assets.md#imagens-msximg)) |
 | `msxloc` | textos para tabelas C ([Recursos](assets.md#localização-msxloc)) |
+| `msxzip` | compressor RLE ([Recursos](assets.md#compressão)) |
 
 São programas C99 sem dependências.
 

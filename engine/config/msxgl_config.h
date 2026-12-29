@@ -1261,6 +1261,31 @@
 	#define COMPRESS_USE_RLEP_FIXSIZE	FALSE	// Gize the data size as function input (loop up to terminator otherwise)
 #endif
 
+#ifndef COMPRESS_USE_RLEP_MASK
+	#define COMPRESS_USE_RLEP_MASK		FALSE	// Type 2 chunks are 6 bytes from 2 values (MSXzip 1.6), instead of 2 repeated bytes
+#endif
+
+// Unpack to VRAM
+// Address given to the *_UnpackToVRAM functions
+// - VDP_VRAM_ADDR_14 ............. 14-bit address: first 16 KB (u16 dest)
+// - VDP_VRAM_ADDR_17 ............. 17-bit address: 128 KB, not on MSX1 (u16 destLow, u8 destHigh)
+#ifndef COMPRESS_VRAM_ADDR
+	#define COMPRESS_VRAM_ADDR			VDP_VRAM_ADDR_14
+#endif
+// Disable interruption mode (Pletter and Bitbuster to the first 16 KB have their own options)
+// - COMPRESS_DI_NONE ............. Don't disable interruption
+// - COMPRESS_DI_FULL ............. Disable interruption during the whole function
+// - COMPRESS_DI_LOOP ............. Disable interruption while the VRAM address is set
+#ifndef COMPRESS_DI_MODE
+	#define COMPRESS_DI_MODE			COMPRESS_DI_LOOP
+#endif
+// VRAM access timing mode (same remark)
+// - COMPRESS_WRITE_SAFE .......... Safe VRAM access speed (29 t-states)
+// - COMPRESS_WRITE_QUICK ......... No wait, for a disabled display
+#ifndef COMPRESS_WRITE_MODE
+	#define COMPRESS_WRITE_MODE			COMPRESS_WRITE_SAFE
+#endif
+
 // Pletter compression
 #ifndef PLETTER_LENGTHINDATA
 	#define PLETTER_LENGTHINDATA		FALSE	// Is length included in data (first 2 bytes)

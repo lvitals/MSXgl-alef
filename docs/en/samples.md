@@ -84,7 +84,7 @@ Good starting points:
 | `s_wavegm` | WaveGame | MSX1 | `ROM_32K` |
 | `s_wyz` | WYZ player | MSX1 | `ROM_32K` |
 | `s_wyz2` | WYZ player 2 | MSX1 | `ROM_32K` |
-| `s_zip` | decompression: Bitbuster, Bitbuster 2, LZ48, Pletter, ZX0, RLEp | MSX2 | `DOS1` |
+| `s_zip` | decompression: Bitbuster, Bitbuster 2, LZ48, Pletter, ZX0, RLEp, RLE0, RLE4, RLE8; to RAM (space) or to VRAM (return) | MSX2 | `DOS1` |
 
 `s_game` is also built as `BIN_DISK`, `BIN_TAPE`, `DOS0`, `DOS1` and `DOS2`, in
 `build/s_game_<format>/`. For the mapper options of the emulator, see
@@ -100,4 +100,5 @@ Good starting points:
 | `projects/tests/video_frequency` | diagnosis of `VIDEO_FREQ` |
 | `projects/tests/regression` | automated tests of the engine, OK or FAIL on the screen; two variants of the options |
 | `projects/tests/features` | the same for the features added after MSXgl 1.5.3 |
+| `projects/tests/compress` | the unpackers, to RAM and to VRAM, with the limits of 16 and 64 KB; ten variants: formats and MSX1 or MSX2 |
 | `projects/tests/mapper` | 16-bit mappers: segments above 255 and `set_bank` |

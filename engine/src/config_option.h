@@ -373,6 +373,13 @@
 // COMPRESS MODULE
 //-----------------------------------------------------------------------------
 
+#define COMPRESS_DI_NONE			0 // Don't disable interruption
+#define COMPRESS_DI_FULL			1 // Disable interruption during the whole function
+#define COMPRESS_DI_LOOP			2 // Disable interruption while the VRAM address is set
+
+#define COMPRESS_WRITE_SAFE			0 // Safe VRAM access speed (29 t-states)
+#define COMPRESS_WRITE_QUICK		1 // No wait, for a disabled display
+
 #define PLETTER_DI_NONE				0 // Don't disable interruption
 #define PLETTER_DI_FULL				1 // Disable interruption during the whole function
 #define PLETTER_DI_LOOP				2 // Disable interruption during VRAM write loop

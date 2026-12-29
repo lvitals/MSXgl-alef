@@ -12,6 +12,7 @@
 #pragma once
 
 #include "core.h"
+#include "compress/unpack_vram.h"
 
 //-----------------------------------------------------------------------------
 // OPTIONS VALIDATION
@@ -34,3 +35,16 @@
 //   source	- Address of the source data.
 //   dest	- Address of unpack destination in RAM.
 void ZX0_UnpackToRAM(const void* source, void* dest);
+
+// Function: ZX0_UnpackToVRAM
+// Unpack ZX0 compressed data directly to VRAM. The parameters depend on COMPRESS_VRAM_ADDR:
+// > ZX0_UnpackToVRAM(source, dest)               VDP_VRAM_ADDR_14
+// > ZX0_UnpackToVRAM(source, destLow, destHigh)  VDP_VRAM_ADDR_17 (not on MSX1)
+// The functions ZX0_UnpackToVRAM_16K and, but on MSX1, ZX0_UnpackToVRAM_128K do not depend on the option.
+//
+// Paramaters:
+//   source   - Address of the source data.
+//   dest     - Address of unpack destination in the first 16 KB of VRAM.
+//   destLow  - Lower part (16 bits) of the address in the 128 KB of VRAM.
+//   destHigh - Higher part (bit 16) of this address.
+UNPACK_VRAM_FUNCTIONS(ZX0)

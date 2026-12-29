@@ -106,19 +106,56 @@ changing the size of a raw file, run `make clean`.
 
 ## Compression
 
-| Module | Function | To |
+| Module | Format | Packer |
 |---|---|---|
-| `compress` | `RLEp_UnpackToRAM` | RAM; the simplest |
-| `compress/pletter` | `Pletter_UnpackToRAM`, `Pletter_UnpackToVRAM` | RAM, VRAM |
-| `compress/bitbuster` | `Bitbuster_UnpackToRAM`, `Bitbuster_UnpackToVRAM` | RAM, VRAM |
-| `compress/bitbuster2` | `Bitbuster2_UnpackToRAM` | RAM |
-| `compress/lz48` | `LZ48_UnpackToRAM` | RAM |
-| `compress/zx0` | `ZX0_UnpackToRAM` | RAM; in general the smallest data |
-| `tool/zx0_vram` | ZX0 | VRAM |
+| `compress` | RLEp: default value, repeated bytes, pairs, raw data | `msxzip -rlep` |
+| `compress/rle0` | RLE0: runs of zeros and raw data; the fastest | `msxzip -rle0` |
+| `compress/rle4` | RLE4: runs of 4-bit values, for 16-colour images | `msxzip -rle4` |
+| `compress/rle8` | RLE8: runs of bytes | `msxzip -rle8` |
+| `compress/pletter` | Pletter | its own |
+| `compress/bitbuster`, `compress/bitbuster2` | Bitbuster 1.2 and 2 | their own |
+| `compress/lz48` | LZ48 | its own |
+| `compress/zx0` | ZX0; in general the smallest data | its own |
 
-The unpackers are here; the packers are the usual tools of each format, run on
-your computer. The VRAM versions of Pletter and Bitbuster reach only the first
-16 KB. Unpack while the display is off: it takes several frames.
+Each format has the same functions (`ZX0_`, `RLEp_`, `Pletter_`...):
+
+| Function | To |
+|---|---|
+| `ZX0_UnpackToRAM(source, dest)` | RAM |
+| `ZX0_UnpackToVRAM_16K(source, dest)` | the first 16 KB of VRAM, on every machine |
+| `ZX0_UnpackToVRAM_128K(source, destLow, destHigh)` | the 128 KB of VRAM; not in programs that run on MSX1 |
+| `ZX0_UnpackToVRAM(...)` | one of the two, chosen by `COMPRESS_VRAM_ADDR` |
+
+`msxzip` packs the RLE formats:
+
+```sh
+msxzip -rlep level.bin -o level.rlep -def auto
+msxzip -rle4 image.bin -o image.rl4
+```
+
+The data end with a 0, which the unpackers need. For RLEp, `-def` gives the
+default value (`auto` looks for the best one), `-nodef` goes with
+`COMPRESS_USE_RLEP_DEFAULT=FALSE`, `-nozero` with `COMPRESS_USE_RLEP_FIXSIZE=TRUE`
+(RAM only) and `-mask` with `COMPRESS_USE_RLEP_MASK=TRUE`. This last option reads
+the data of the RLEp of MSXzip 1.6, whose type 2 chunks are different: 6 bytes
+from 2 values. Both sides must use the same type.
+
+The options of the VRAM functions, in `msxgl_config.h`:
+
+| Option | Values |
+|---|---|
+| `COMPRESS_VRAM_ADDR` | `VDP_VRAM_ADDR_14` (default) or `VDP_VRAM_ADDR_17`: parameters of `*_UnpackToVRAM` |
+| `COMPRESS_DI_MODE` | interrupts disabled while the VRAM address is set (`COMPRESS_DI_LOOP`, default), during the whole function (`_FULL`) or never (`_NONE`, if the interrupt handler does not use the VDP) |
+| `COMPRESS_WRITE_MODE` | `COMPRESS_WRITE_SAFE` (default) or `_QUICK`, for a disabled display |
+
+On MSX1, Pletter and Bitbuster have their own options instead of the last two:
+`PLETTER_DI_MODE`, `PLETTER_WRITE_MODE` and `BITBUSTER_WRITE_MODE`. With the
+default modes, an interrupt handler that accesses the VRAM or R#14 needs
+`COMPRESS_DI_FULL`.
+
+Unpacking to VRAM is slower for the formats that copy data already unpacked (all
+but the RLE ones), and takes several frames: do it with the display off, or in a
+page that is not shown.
 
 `msxi` unpacks cropped or RLE bitmaps to the VRAM, and `mglv` plays videos.
 

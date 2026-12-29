@@ -83,7 +83,7 @@ Bons pontos de partida:
 | `s_wavegm` | WaveGame (MSX Pico) | MSX1 | `ROM_32K` |
 | `s_wyz` | player WYZ | MSX1 | `ROM_32K` |
 | `s_wyz2` | player WYZ 2 | MSX1 | `ROM_32K` |
-| `s_zip` | descompressão de dados (Bitbuster, Bitbuster 2, LZ48, Pletter, ZX0, RLEp) | MSX2 | `DOS1` |
+| `s_zip` | descompressão de dados (Bitbuster, Bitbuster 2, LZ48, Pletter, ZX0, RLEp, RLE0, RLE4, RLE8), para a RAM (espaço) ou para a VRAM (return) | MSX2 | `DOS1` |
 
 O `s_game` também é montado em `BIN_DISK`, `BIN_TAPE`, `DOS0`, `DOS1` e `DOS2`,
 em `build/s_game_<formato>/`. As opções de mapper do emulador estão em
@@ -99,4 +99,5 @@ em `build/s_game_<formato>/`. As opções de mapper do emulador estão em
 | `projects/tests/video_frequency` | diagnóstico do `VIDEO_FREQ` |
 | `projects/tests/regression` | testes automáticos do engine, com OK ou FAIL na tela; duas variantes de opções |
 | `projects/tests/features` | o mesmo para os recursos acrescentados depois da MSXgl 1.5.3 |
+| `projects/tests/compress` | os descompressores, para RAM e VRAM, com os limites de 16 e 64 KB; dez variantes: formatos e MSX1 ou MSX2 |
 | `projects/tests/mapper` | mappers de 16 bits: segmentos acima de 255 e `set_bank` |

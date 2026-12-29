@@ -18,7 +18,7 @@
 # their own; see engine/lib.mk), the crt0 sources (crt0/), the
 # program formats (target/), the rules of a project (msxgl.mk), the MSX-DOS
 # files (dos/), the project templates (templates/) and the tools (bin/:
-# msxtool, msxdsk, msximg, msxloc, built by alefc for this computer).
+# msxtool, msxdsk, msximg, msxloc, msxzip, built by alefc for this computer).
 #
 # Only make, alefc and the shell's own commands are used; the file work is
 # done by msxtool.
@@ -32,7 +32,7 @@ ALEFC   = alefc
 PREFIX != $(ALEFC) --print-prefix
 DESTDIR =
 SDK     = build/msxgl
-TOOLS   = $(SDK)/bin/msxtool $(SDK)/bin/msxdsk $(SDK)/bin/msximg $(SDK)/bin/msxloc
+TOOLS   = $(SDK)/bin/msxtool $(SDK)/bin/msxdsk $(SDK)/bin/msximg $(SDK)/bin/msxloc $(SDK)/bin/msxzip
 
 # msxtool for the build itself, made beside its source: the one directory
 # that is there before anything can make one
@@ -48,6 +48,7 @@ projects: sdk
 	cd projects/tests/video_frequency && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/regression && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/features && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
+	cd projects/tests/compress && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/mapper && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 
 sdk: files libs
@@ -94,6 +95,9 @@ $(SDK)/bin/msximg: tools/msximg/msximg.c $(SDK)/bin/msxtool
 $(SDK)/bin/msxloc: tools/msxloc/msxloc.c tools/msxloc/charmap.h $(SDK)/bin/msxtool
 	$(ALEFC) -o $@ tools/msxloc/msxloc.c
 
+$(SDK)/bin/msxzip: tools/msxzip/msxzip.c $(SDK)/bin/msxtool
+	$(ALEFC) -o $@ tools/msxzip/msxzip.c
+
 install: sdk
 	@[ -n "$(PREFIX)" ] || { echo "$(ALEFC) not found: give ALEFC=/path/alefc or PREFIX=dir"; exit 1; }
 	$(MSXTOOL) rm $(DESTDIR)$(PREFIX)/lib/msxgl
@@ -105,10 +109,11 @@ install: sdk
 uninstall: $(MSXTOOL)
 	@[ -n "$(PREFIX)" ] || { echo "$(ALEFC) not found: give ALEFC=/path/alefc or PREFIX=dir"; exit 1; }
 	$(MSXTOOL) rm $(DESTDIR)$(PREFIX)/lib/msxgl $(DESTDIR)$(PREFIX)/bin/msxtool \
-		$(DESTDIR)$(PREFIX)/bin/msxdsk $(DESTDIR)$(PREFIX)/bin/msximg $(DESTDIR)$(PREFIX)/bin/msxloc
+		$(DESTDIR)$(PREFIX)/bin/msxdsk $(DESTDIR)$(PREFIX)/bin/msximg $(DESTDIR)$(PREFIX)/bin/msxloc \
+		$(DESTDIR)$(PREFIX)/bin/msxzip
 
 clean: $(MSXTOOL)
 	$(MSXTOOL) rm projects/template/build projects/template_msx2/build projects/targets/build \
 		projects/samples/build projects/tests/video_frequency/build \
 		projects/tests/regression/build projects/tests/features/build \
-		projects/tests/mapper/build build $(MSXTOOL)
+		projects/tests/compress/build projects/tests/mapper/build build $(MSXTOOL)

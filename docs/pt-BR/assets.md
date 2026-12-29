@@ -108,20 +108,57 @@ tamanho de um arquivo bruto, rode `make clean`.
 
 ## Compressão
 
-| Módulo | Função | Para |
+| Módulo | Formato | Compressor |
 |---|---|---|
-| `compress` | `RLEp_UnpackToRAM` | RAM; a mais simples |
-| `compress/pletter` | `Pletter_UnpackToRAM`, `Pletter_UnpackToVRAM` | RAM, VRAM |
-| `compress/bitbuster` | `Bitbuster_UnpackToRAM`, `Bitbuster_UnpackToVRAM` | RAM, VRAM |
-| `compress/bitbuster2` | `Bitbuster2_UnpackToRAM` | RAM |
-| `compress/lz48` | `LZ48_UnpackToRAM` | RAM |
-| `compress/zx0` | `ZX0_UnpackToRAM` | RAM; em geral os menores dados |
-| `tool/zx0_vram` | ZX0 | VRAM |
+| `compress` | RLEp: valor padrão, bytes repetidos, pares, dados brutos | `msxzip -rlep` |
+| `compress/rle0` | RLE0: sequências de zeros e dados brutos; o mais rápido | `msxzip -rle0` |
+| `compress/rle4` | RLE4: sequências de valores de 4 bits, para imagens de 16 cores | `msxzip -rle4` |
+| `compress/rle8` | RLE8: sequências de bytes | `msxzip -rle8` |
+| `compress/pletter` | Pletter | o próprio |
+| `compress/bitbuster`, `compress/bitbuster2` | Bitbuster 1.2 e 2 | os próprios |
+| `compress/lz48` | LZ48 | o próprio |
+| `compress/zx0` | ZX0; em geral os menores dados | o próprio |
 
-Aqui estão os descompressores; os compressores são as ferramentas usuais de cada
-formato, executadas no seu computador. As versões para VRAM do Pletter e do
-Bitbuster só alcançam os primeiros 16 KB. Descomprima com a tela apagada: leva
-vários quadros.
+Cada formato tem as mesmas funções (`ZX0_`, `RLEp_`, `Pletter_`...):
+
+| Função | Para |
+|---|---|
+| `ZX0_UnpackToRAM(source, dest)` | RAM |
+| `ZX0_UnpackToVRAM_16K(source, dest)` | os primeiros 16 KB da VRAM, em qualquer máquina |
+| `ZX0_UnpackToVRAM_128K(source, destLow, destHigh)` | os 128 KB da VRAM; não existe em programas que rodam no MSX1 |
+| `ZX0_UnpackToVRAM(...)` | uma das duas, conforme `COMPRESS_VRAM_ADDR` |
+
+O `msxzip` comprime os formatos RLE:
+
+```sh
+msxzip -rlep level.bin -o level.rlep -def auto
+msxzip -rle4 image.bin -o image.rl4
+```
+
+Os dados terminam com um 0, de que os descompressores precisam. No RLEp, `-def`
+dá o valor padrão (`auto` procura o melhor), `-nodef` acompanha
+`COMPRESS_USE_RLEP_DEFAULT=FALSE`, `-nozero` acompanha
+`COMPRESS_USE_RLEP_FIXSIZE=TRUE` (só para RAM) e `-mask` acompanha
+`COMPRESS_USE_RLEP_MASK=TRUE`. Esta última opção lê os dados RLEp do MSXzip 1.6,
+em que os blocos do tipo 2 são diferentes: 6 bytes a partir de 2 valores. Os dois
+lados precisam usar o mesmo tipo.
+
+As opções das funções para VRAM, em `msxgl_config.h`:
+
+| Opção | Valores |
+|---|---|
+| `COMPRESS_VRAM_ADDR` | `VDP_VRAM_ADDR_14` (padrão) ou `VDP_VRAM_ADDR_17`: parâmetros de `*_UnpackToVRAM` |
+| `COMPRESS_DI_MODE` | interrupções desligadas enquanto o endereço da VRAM é definido (`COMPRESS_DI_LOOP`, padrão), durante toda a função (`_FULL`) ou nunca (`_NONE`, se a rotina de interrupção não usa o VDP) |
+| `COMPRESS_WRITE_MODE` | `COMPRESS_WRITE_SAFE` (padrão) ou `_QUICK`, para a tela apagada |
+
+No MSX1, Pletter e Bitbuster têm opções próprias no lugar das duas últimas:
+`PLETTER_DI_MODE`, `PLETTER_WRITE_MODE` e `BITBUSTER_WRITE_MODE`. Nos modos
+padrão, uma rotina de interrupção que acessa a VRAM ou o R#14 precisa de
+`COMPRESS_DI_FULL`.
+
+Descomprimir para a VRAM é mais lento nos formatos que copiam dados já
+descomprimidos (todos menos os RLE) e leva vários quadros: faça isso com a tela
+apagada ou numa página que não está visível.
 
 `msxi` descomprime bitmaps recortados ou em RLE para a VRAM, e `mglv` toca
 vídeos.

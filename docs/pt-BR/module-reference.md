@@ -92,11 +92,16 @@ Cabeçalhos sem módulo: `core.h` (tipos `u8`, `i16`..., macros), `color.h`,
 
 | Módulo | Funções principais |
 |---|---|
-| `compress` | `RLEp_UnpackToRAM` |
+| `compress` | `RLEp_UnpackToRAM`, `RLEp_UnpackToVRAM` |
+| `compress/rle0` | `RLE0_UnpackToRAM`, `RLE0_UnpackToVRAM` |
+| `compress/rle4` | `RLE4_UnpackToRAM`, `RLE4_UnpackToVRAM` |
+| `compress/rle8` | `RLE8_UnpackToRAM`, `RLE8_UnpackToVRAM` |
 | `compress/pletter` | `Pletter_UnpackToRAM`, `Pletter_UnpackToVRAM` |
-| `compress/bitbuster`, `compress/bitbuster2` | `Bitbuster_UnpackToRAM`, `Bitbuster_UnpackToVRAM`; `Bitbuster2_UnpackToRAM` |
-| `compress/lz48` | `LZ48_UnpackToRAM` |
-| `compress/zx0`, `tool/zx0_vram` | `ZX0_UnpackToRAM`; `ZX0_UnpackToVRAM` |
+| `compress/bitbuster` | `Bitbuster_UnpackToRAM`, `Bitbuster_UnpackToVRAM` |
+| `compress/bitbuster2` | `Bitbuster2_UnpackToRAM`, `Bitbuster2_UnpackToVRAM` |
+| `compress/lz48` | `LZ48_UnpackToRAM`, `LZ48_UnpackToVRAM` |
+| `compress/zx0` | `ZX0_UnpackToRAM`, `ZX0_UnpackToVRAM` |
+| `compress/unpack_vram` | parte comum das funções para VRAM, incluída pela montagem |
 
 ## Disco e rede
 

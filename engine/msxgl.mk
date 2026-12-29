@@ -3,7 +3,7 @@
 # MSXgl (MSXGL) has the headers (include/), the library options
 # (config/msxgl_config.h), the libraries (lib/<machine>/), the crt0
 # sources (crt0/), the program formats (target/), the MSX-DOS files (dos/)
-# and these rules; the tools (msxtool, msxdsk, msximg, msxloc) are on the
+# and these rules; the tools (msxtool, msxdsk, msximg, msxloc, msxzip) are on the
 # PATH (or in MSXBIN, a directory ending in /). Only make, alefc, the
 # shell's own commands and these tools are used.
 #
@@ -65,6 +65,13 @@
 # Everything made goes into the project's build/; make clean removes it.
 
 include $(MSXGL)/target/$(TARGET).mk
+
+# the unpackers to VRAM have a common module
+ifneq ($(filter compress compress/%,$(MODULES)),)
+ifeq ($(filter compress/unpack_vram,$(MODULES)),)
+MODULES      += compress/unpack_vram
+endif
+endif
 
 ALEFC        ?= alefc
 MACHINE      ?= 1

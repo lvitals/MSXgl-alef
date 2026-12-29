@@ -16,6 +16,9 @@
 #include "compress/bitbuster.h"
 #include "compress/bitbuster2.h"
 #include "compress/pletter.h"
+#include "compress/rle0.h"
+#include "compress/rle4.h"
+#include "compress/rle8.h"
 
 //=============================================================================
 // DEFINES
@@ -29,25 +32,27 @@
 #define MENU_X		(8+4)
 #define MENU_Y		(24+8+4)
 
-// Callback signature
-typedef u16 (*loader)(const c8*);
+// Data are unpacked to the page 2 of the VRAM (address 0x10000), then copied to the image
+#define UNPACK_LOW	0x0000
+#define UNPACK_HIGH	1
+#define UNPACK_Y	512
+
+// Callback signatures
+typedef void (*toRAM)(const void* source, void* dest);
+typedef void (*toVRAM)(const void* source, u16 destLow, u8 destHigh);
 
 // Compress data table
 struct Entry
 {
 	const c8* Name;
-	const u8* File;
-	loader    Loader;
+	const c8* File;
+	toRAM     ToRAM;
+	toVRAM    ToVRAM;
 };
 
 // Prototypes
-u16 LoadRaw(const c8* filename);
-u16 LoadRLEp(const c8* filename);
-u16 LoadXZ0(const c8* filename);
-u16 LoadLZ48(const c8* filename);
-u16 LoadBitbuster(const c8* filename);
-u16 LoadBitbuster2(const c8* filename);
-u16 LoadPletter(const c8* filename);
+void Raw_CopyToRAM(const void* source, void* dest);
+void Raw_CopyToVRAM(const void* source, u16 destLow, u8 destHigh);
 
 //=============================================================================
 // READ-ONLY DATA
@@ -62,13 +67,16 @@ const u8 g_ChrAnim[] = { '|', '\\', '-', '/' };
 // Compressor name
 const struct Entry g_Compressors[] =
 {
-	{ "Raw",        "DATA10  BIN", LoadRaw },
-	{ "RLEp",       "DATA10  RLE", LoadRLEp },
-	{ "ZX0",        "DATA10  ZX0", LoadXZ0 },
-	{ "LZ48",       "DATA10  Z48", LoadLZ48 },
-	{ "Bitbuster",  "DATA10  PCK", LoadBitbuster },
-	{ "Bitbuster2", "DATA10  BB2", LoadBitbuster2 },
-	{ "Pletter",    "DATA10  PL5", LoadPletter },
+	{ "Raw",        "DATA10  BIN", Raw_CopyToRAM,          Raw_CopyToVRAM },
+	{ "RLEp",       "DATA10  RLE", (toRAM)RLEp_UnpackToRAM,       RLEp_UnpackToVRAM_128K },
+	{ "RLE0",       "DATA10  RL0", RLE0_UnpackToRAM,       RLE0_UnpackToVRAM_128K },
+	{ "RLE4",       "DATA10  RL4", RLE4_UnpackToRAM,       RLE4_UnpackToVRAM_128K },
+	{ "RLE8",       "DATA10  RL8", RLE8_UnpackToRAM,       RLE8_UnpackToVRAM_128K },
+	{ "ZX0",        "DATA10  ZX0", ZX0_UnpackToRAM,        ZX0_UnpackToVRAM_128K },
+	{ "LZ48",       "DATA10  Z48", LZ48_UnpackToRAM,       LZ48_UnpackToVRAM_128K },
+	{ "Bitbuster",  "DATA10  PCK", Bitbuster_UnpackToRAM,  Bitbuster_UnpackToVRAM_128K },
+	{ "Bitbuster2", "DATA10  BB2", Bitbuster2_UnpackToRAM, Bitbuster2_UnpackToVRAM_128K },
+	{ "Pletter",    "DATA10  PL5", Pletter_UnpackToRAM,    Pletter_UnpackToVRAM_128K },
 };
 
 //
@@ -78,7 +86,7 @@ u16 g_Compression;
 // 
 //=============================================================================
 u8 g_UnpackBuffer[8*1024];
-u8 g_LoadBuffer[6*1024];
+u8 g_LoadBuffer[65*128]; // RLE0 has no gain on this image: its data are larger than it
 
 //=============================================================================
 // HELPER FUNCTIONS
@@ -107,89 +115,22 @@ u16 Load(const c8* filename, u8* buffer)
 }
 
 //-----------------------------------------------------------------------------
-//
-u16 LoadRaw(const c8* filename)
+// Data without compression
+void Raw_CopyToRAM(const void* source, void* dest)
 {
-	u16 size = Load(filename, g_UnpackBuffer);
-	g_Compression = 0;
-	return 0;
+	Mem_Copy(source, dest, sizeof(g_UnpackBuffer));
 }
 
 //-----------------------------------------------------------------------------
 //
-u16 LoadRLEp(const c8* filename)
+void Raw_CopyToVRAM(const void* source, u16 destLow, u8 destHigh)
 {
-	u16 size = Load(filename, g_LoadBuffer);
-	g_Compression = 100 - (size / 82);
-
-	u16 time = g_JIFFY;
-	RLEp_UnpackToRAM(g_LoadBuffer, g_UnpackBuffer);
-	return g_JIFFY - time;
+	VDP_WriteVRAM(source, destLow, destHigh, sizeof(g_UnpackBuffer));
 }
 
 //-----------------------------------------------------------------------------
 //
-u16 LoadXZ0(const c8* filename)
-{
-	u16 size = Load(filename, g_LoadBuffer);
-	g_Compression = 100 - (size / 82);
-
-	u16 time = g_JIFFY;
-	ZX0_UnpackToRAM(g_LoadBuffer, g_UnpackBuffer);
-	return g_JIFFY - time;
-}
-
-//-----------------------------------------------------------------------------
-//
-u16 LoadLZ48(const c8* filename)
-{
-	u16 size = Load(filename, g_LoadBuffer);
-	g_Compression = 100 - (size / 82);
-
-	u16 time = g_JIFFY;
-	LZ48_UnpackToRAM(g_LoadBuffer, g_UnpackBuffer);
-	return g_JIFFY - time;
-}
-
-//-----------------------------------------------------------------------------
-//
-u16 LoadBitbuster(const c8* filename)
-{
-	u16 size = Load(filename, g_LoadBuffer);
-	g_Compression = 100 - (size / 82);
-
-	u16 time = g_JIFFY;
-	Bitbuster_UnpackToRAM(g_LoadBuffer, g_UnpackBuffer);
-	return g_JIFFY - time;
-}
-
-//-----------------------------------------------------------------------------
-//
-u16 LoadBitbuster2(const c8* filename)
-{
-	u16 size = Load(filename, g_LoadBuffer);
-	g_Compression = 100 - (size / 82);
-
-	u16 time = g_JIFFY;
-	Bitbuster2_UnpackToRAM(g_LoadBuffer, g_UnpackBuffer);
-	return g_JIFFY - time;
-}
-
-//-----------------------------------------------------------------------------
-//
-u16 LoadPletter(const c8* filename)
-{
-	u16 size = Load(filename, g_LoadBuffer);
-	g_Compression = 100 - (size / 82);
-
-	u16 time = g_JIFFY;
-	Pletter_UnpackToRAM(g_LoadBuffer, g_UnpackBuffer);
-	return g_JIFFY - time;
-}
-
-//-----------------------------------------------------------------------------
-//
-void LoadAndUnpack(u8 id)
+void LoadAndUnpack(u8 id, bool vram)
 {
 	VDP_SetSpriteUniColor(0, COLOR_LIGHT_RED);
 
@@ -197,19 +138,39 @@ void LoadAndUnpack(u8 id)
 	VDP_CommandHMMV(IMAGE_X, IMAGE_Y, IMAGE_W, IMAGE_H, 0x11);
 
 	// Load
-	u16 time = g_Compressors[id].Loader(g_Compressors[id].File);
+	const struct Entry* entry = &g_Compressors[id];
+	u16 size = Load(entry->File, g_LoadBuffer);
+	g_Compression = 100 - (size / 82);
 
-	// Draw
-	u8* src = g_UnpackBuffer;
-	u16 dest = g_ScreenLayoutLow + (IMAGE_X/2) + (IMAGE_Y*128);
-	for (u8 y = 0; y < IMAGE_H; ++y)
+	// Unpack and draw
+	u16 time = g_JIFFY;
+	if (vram)
 	{
-		VDP_WriteVRAM(src, dest, 0, IMAGE_W/2);
-		src += IMAGE_W/2;
-		dest += 256/2;
+		entry->ToVRAM(g_LoadBuffer, UNPACK_LOW, UNPACK_HIGH);
+		time = g_JIFFY - time;
+
+		// Each line of the page 2 has two lines of the image
+		for (u8 y = 0; y < IMAGE_H; ++y)
+			VDP_CommandHMMM((y & 1) ? IMAGE_W : 0, UNPACK_Y + (y >> 1), IMAGE_X, IMAGE_Y + y, IMAGE_W, 1);
+	}
+	else
+	{
+		entry->ToRAM(g_LoadBuffer, g_UnpackBuffer);
+		time = g_JIFFY - time;
+
+		u8* src = g_UnpackBuffer;
+		u16 dest = g_ScreenLayoutLow + (IMAGE_X/2) + (IMAGE_Y*128);
+		for (u8 y = 0; y < IMAGE_H; ++y)
+		{
+			VDP_WriteVRAM(src, dest, 0, IMAGE_W/2);
+			src += IMAGE_W/2;
+			dest += 256/2;
+		}
 	}
 
-	VDP_CommandHMMV(0, 128, 128-16, 16, 0x44);
+	VDP_CommandHMMV(0, 128, 128-16, 24, 0x44);
+	Print_SetPosition(0, (u8)(128+16));
+	Print_DrawText(vram ? "To VRAM" : "To RAM");
 	Print_SetPosition(0, 128);
 	Print_DrawText("Time:");
 	Print_DrawInt(time);
@@ -245,7 +206,7 @@ void DisplayPage()
 
 	Draw_LineH(0, 255, (u8)(212-8-4), 0x0F, 0);
 	Print_SetPosition(0, (u8)(212-8));
-	Print_DrawText("\x82:Select \x83:Load");
+	Print_DrawText("\x82:Select \x83:To RAM RET:To VRAM");
 }
 
 //=============================================================================
@@ -274,6 +235,7 @@ void main()
 	u8 compId = 0;
 	u8 count = 0;
 	u8 prevRow8 = 0xFF;
+	bool prevRet = FALSE;
 	while (!Keyboard_IsKeyPressed(KEY_ESC))
 	{
 		Halt();
@@ -301,10 +263,16 @@ void main()
 		}
 		if (IS_KEY_PRESSED(row8, KEY_SPACE) && !IS_KEY_PRESSED(prevRow8, KEY_SPACE))
 		{
-			LoadAndUnpack(compId);
+			LoadAndUnpack(compId, FALSE);
+		}
+		bool ret = Keyboard_IsKeyPressed(KEY_RET);
+		if (ret && !prevRet)
+		{
+			LoadAndUnpack(compId, TRUE);
 		}
 
-		prevRow8 = row8;	
+		prevRow8 = row8;
+		prevRet = ret;
 	}
 
 	BIOS_Exit(0);
