@@ -32,6 +32,7 @@ Bons pontos de partida:
 | `s_arkos` | players do Arkos Tracker II (AKG, AKM, AKY, AKY 6 canais, Darky) | MSX1 | `ROM_ASCII8` |
 | `s_ayfx` | efeitos sonoros ayFX sobre música PT3 | MSX2 | `ROM_32K` |
 | `s_bios` | chamadas da BIOS | MSX1 | `ROM_32K` |
+| `s_cine` | cinemática: texto, sprite, música, fade e um vídeo em segmentos (`mgc`) | MSX2 | `ROM_ASCII8` |
 | `s_clock` | relógio de tempo real (RTC) | MSX2 | `ROM_32K` |
 | `s_crypt` | codificação e decodificação de dados | MSX1 | `ROM_32K` |
 | `s_dos` | programa MSX-DOS (arquivos no disco) | MSX2+ | `DOS1` |
@@ -83,6 +84,7 @@ Bons pontos de partida:
 | `s_vdpcmd` | comandos do VDP (MSX2) | MSX2 | `ROM_32K` |
 | `s_vgm` | player de VGM (PSG, SCC, MSX-Music, MSX-Audio) | MSX1 | `ROM_ASCII16` |
 | `s_vgmfm` | player de VGM com os cartuchos Moonsound e Makoto | MSX1 | `ROM_ASCII16` |
+| `s_video` | vídeo feito pelo `msximg`, com dois buffers (`mgv`) | MSX2 | `ROM_ASCII16` |
 | `s_wavegm` | WaveGame (MSX Pico) | MSX1 | `ROM_32K` |
 | `s_wyz` | player WYZ | MSX1 | `ROM_32K` |
 | `s_wyz2` | player WYZ 2 | MSX1 | `ROM_32K` |
@@ -107,3 +109,4 @@ em `build/s_game_<formato>/`. As opções de mapper do emulador estão em
 | `projects/tests/sound` | vários PSGs, chips de som, players VGM e lVGM; seis variantes de opções. Os testes de um chip ausente mostram SKIP |
 | `projects/tests/device` | pistolas de luz, com os sinais e uma tela lenta simulados; endereços do V9990, com uma GFX9000 |
 | `projects/tests/library` | uma biblioteca do usuário (`TARGET = LIB`) e um programa que a liga |
+| `projects/tests/movie` | os players de vídeo e de cinemáticas, com os quadros, os segmentos e a música simulados; duas variantes: um e dois buffers |

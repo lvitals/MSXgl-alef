@@ -222,8 +222,79 @@ Descomprimir para a VRAM é mais lento nos formatos que copiam dados já
 descomprimidos (todos menos os RLE) e leva vários quadros: faça isso com a tela
 apagada ou numa página que não está visível.
 
-`msxi` descomprime bitmaps recortados ou em RLE para a VRAM, e `mglv` toca
-vídeos.
+`msxi` descomprime bitmaps recortados ou em RLE para a VRAM.
+
+## Vídeos: msximg -mode mgv
+
+Um vídeo é um conjunto de imagens de 256 ou 512 pixels de largura (até 212 linhas):
+uma abaixo da outra em um PNG (`-size` e `-num`), ou em arquivos numerados. O
+`msximg` faz uma paleta para todas e codifica as diferenças entre os quadros:
+
+```sh
+ffmpeg -i in.mp4 -vf scale=256:144,fps=10 frames/%04d.png
+msximg frames/%04d.png -out build/intro.bin -mode mgv -pal custom -pal16 -frameskip 6
+```
+
+| Opção | Significado |
+|---|---|
+| `-color` | `p4` (SCREEN 5 e 7, padrão), `p2` (6), `rgb8` (8), `yjkp` (10), `yjk` (12) |
+| `-frameskip n`, `-freq` | quadros da tela para um do vídeo (1 a 15, padrão 6), de 60 (padrão) ou 50 Hz |
+| `-double` | para os dois buffers do player: sem corte na imagem, dados maiores |
+| `-loop` | volta ao primeiro quadro no fim |
+| `-seg` | tamanho dos segmentos: `16K` (padrão), `8K` ou `0` (um só) |
+| `-load n` | parte do tempo que o decodificador pode usar, em % (padrão 85). As interrupções não são contadas. Se um quadro precisar de mais, o `msximg` avisa: use menos linhas ou um `-frameskip` maior |
+| `-head` | `full` (padrão), `short` ou `none` |
+
+O player (`mgv/mgv_player`, MSX2) tem o formato em opções do `msxgl_config.h`, que
+precisam de `LIBSRC` para mudar: `MGV_USE_DOUBLE_BUFFER`, `MGV_FORMAT_WIDTH`,
+`MGV_FORMAT_BPP` e `MGV_FORMAT_POS_Y` (primeira linha na tela). O padrão é um buffer,
+em SCREEN 5. `MGV_Decode` vai no laço principal e `MGV_VBlankHandler` no hook da
+interrupção, com o segmento do vídeo visível; o callback de eventos troca o segmento:
+
+```c
+void VideoEvent(u8 event)
+{
+	if (event == MGV_CMD_END_SEGMENT)
+	{
+		SET_BANK_SEGMENT(1, GET_BANK_SEGMENT(1) + 1);
+		MGV_Jump((const u8*)0x8000);
+	}
+}
+```
+
+`s_video` é o exemplo completo, e `engine/src/mgv/mgv.txt` descreve o formato. Os
+vídeos do antigo módulo `mglv` precisam ser refeitos.
+
+## Cinemáticas: mgc
+
+Uma cinemática é uma tabela de comandos: muda a tela, carrega tiles e sprites,
+escreve textos, escurece a paleta, toca música e vídeos, e espera. Os dados ficam em
+uma tabela de assets, cada um com seu segmento:
+
+```c
+const MGC_Asset g_Assets[] =
+{
+	{ MGC_ASSET_LOC_ABSOLUTE | MGC_ASSET_TYPE_TEXT, 0, (const u8*)g_Text, 0 },
+	{ MGC_ASSET_LOC_ABSOLUTE | MGC_ASSET_TYPE_MOVIE, INTRO_BIN_SEG, (const u8*)0xA000, 0 },
+};
+const MGC_Header g_Header = MGC_HEADER(MGC_OPTION_LOOP, numberof(g_Assets));
+const u8 g_Commands[] =
+{
+	MGC_OP_PRINT_TXT_SEQ, 0, 4,			// Um caractere a cada 4 quadros
+	MGC_OP_WAIT_ALL_TASK,
+	MGC_OP_SCR_MODE, VDP_MODE_SCREEN5,
+	MGC_OP_MOVIE_PLAY, 1,
+	MGC_OP_WAIT_TASK, MGC_TASK_MOVIE_PLAY,
+	MGC_OP_END
+};
+```
+
+`MGC_InitializeEx(&g_Header, g_Assets, g_Commands)` inicia. `MGC_Update` é chamada
+uma vez por quadro, e `MGC_InterruptHandler` no hook da interrupção. O módulo funciona
+com qualquer mapper e qualquer player de música: o programa fornece a função que troca
+o segmento dos dados (`MGC_SetSegmentCallback`) e as funções do player
+(`MGC_SetAudio`). `s_cine` é o exemplo completo; os comandos estão em
+`mgc/mgc_player.h` e as regras em `engine/src/mgc/mgc.txt`.
 
 ## Localização: msxloc
 

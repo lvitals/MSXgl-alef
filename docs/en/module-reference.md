@@ -39,7 +39,8 @@ Headers without a module: `core.h` (types `u8`, `i16`..., macros), `color.h`,
 | `sprite_fx` | crop, flip, mask, rotate shapes | `SpriteFX_FlipHorizontal16`, `SpriteFX_RotateRight16` |
 | `v9990` | Graphics 9000 | `V9_SetRegister`, `V9_FillVRAM_CurrentAddr` |
 | `msxi/msxi_unpack` | bitmaps cropped or RLE, to VRAM | `MSXi_UnpackToVRAM_*` |
-| `mglv/mglv_player` | video player | `MGLV_Play`, `MGLV_Decode` |
+| `mgv/mgv_player` | video player (MSX2) | `MGV_Play`, `MGV_Decode`, `MGV_VBlankHandler` |
+| `mgc/mgc_player` | cinematics: text, sprites, palette, music, videos | `MGC_InitializeEx`, `MGC_Update`, `MGC_InterruptHandler` |
 
 ## Game
 

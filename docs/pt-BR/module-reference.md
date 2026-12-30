@@ -39,7 +39,8 @@ Cabeçalhos sem módulo: `core.h` (tipos `u8`, `i16`..., macros), `color.h`,
 | `sprite_fx` | corta, espelha, mascara e gira formas | `SpriteFX_FlipHorizontal16`, `SpriteFX_RotateRight16` |
 | `v9990` | Graphics 9000 | `V9_SetRegister`, `V9_FillVRAM_CurrentAddr` |
 | `msxi/msxi_unpack` | bitmaps recortados ou em RLE, para a VRAM | `MSXi_UnpackToVRAM_*` |
-| `mglv/mglv_player` | player de vídeo | `MGLV_Play`, `MGLV_Decode` |
+| `mgv/mgv_player` | player de vídeo (MSX2) | `MGV_Play`, `MGV_Decode`, `MGV_VBlankHandler` |
+| `mgc/mgc_player` | cinemáticas: texto, sprites, paleta, música, vídeos | `MGC_InitializeEx`, `MGC_Update`, `MGC_InterruptHandler` |
 
 ## Jogo
 

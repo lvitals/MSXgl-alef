@@ -1,0 +1,72 @@
+MSXgl Cinematic (MGC)
+
+The commands and their parameters are listed in mgc_player.h, next to each
+MGC_OP_* value. Values of 16 bits: the low byte first.
+
+==============================================================================
+ FILE
+==============================================================================
+
+Offset		Size		Desc.
+------------------------------------------------------------------------------
+0			6			Header
+6			6 x n		Assets
+6 + 6 x n	-			Commands
+
+In C the three parts can be different tables: see MGC_InitializeEx.
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ Header
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++0		3	Signature	"MGC"
++3		1	Version		[major:4|minor:4]
++4		1	Option		7: segment size (0: 8 KB, 1: 16 KB)
+						6: target frequency (0: 60 Hz, 1: 50 Hz)
+						5: the user can skip it
+						4: loop
+						2-0: VDP (0: TMS9918, 1: V9938, 2: V9958, 3: V9968, 4: V9990)
++5		1	Number of assets
+
+The player uses the loop bit only; the others are for the program.
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ Asset
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++0		1	Flags		7-6: address (0: from the start of the header, 1: absolute,
+							 3: given by the callback of MGC_SetDataCallback)
+						5: compressed (format of the MGC_COMPRESS option)
+						3-0: type
++1		1	Segment
++2		2	Address
++4		2	Size		Tile layout: width, height
+						Partial palette: number of colors, first color
+						Font: 0: tiles, 1: bitmap, 2: VRAM
+						Not used by a text, a music, a movie or a compressed asset
+
+==============================================================================
+ PLAYBACK
+==============================================================================
+
+MGC_Update runs the commands until one that waits. The tasks (a sprite that
+moves, a text written character per character, a fade, a movie) go on while the
+next commands are run; MGC_OP_WAIT_TASK and MGC_OP_WAIT_ALL_TASK wait for them.
+
+- One text, one palette fade, one sound fade and one movie at the same time: a
+  new one replaces the current one. The other print commands move the cursor of
+  the text that is being written.
+- The data of a bitmap font are read when the characters are drawn: they must be
+  in the segment of the texts, or in the part of the program always visible.
+- The palette fades start from the palette set by the palette commands, not from
+  the one of a movie.
+- The segments of a movie have the size of the bank, and follow each other. The
+  movie starts at the beginning of a segment.
+- A user event of a movie is given to the callback of the cinematic (0 to 0x7F).
+- An unknown command stops the cinematic, with the event MGC_EVENT_ERROR.
+
+==============================================================================
+ NOT IN THIS PLAYER
+==============================================================================
+
+The groups 4 (bitmap) and 6 (pawn) and the commands FA (parallel task) and FE
+(end of segment) have no definition in the original format yet. The parameter
+of MGC_OP_CALL is from the first command, not an absolute address.

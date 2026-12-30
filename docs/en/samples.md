@@ -33,6 +33,7 @@ Good starting points:
 | `s_arkos` | Arkos Tracker II players (AKG, AKM, AKY, 6-channel AKY, Darky) | MSX1 | `ROM_ASCII8` |
 | `s_ayfx` | ayFX sound effects over PT3 music | MSX2 | `ROM_32K` |
 | `s_bios` | BIOS calls | MSX1 | `ROM_32K` |
+| `s_cine` | cinematic: text, sprite, music, fade and a video in segments (`mgc`) | MSX2 | `ROM_ASCII8` |
 | `s_clock` | real-time clock | MSX2 | `ROM_32K` |
 | `s_crypt` | encoding and decoding data | MSX1 | `ROM_32K` |
 | `s_dos` | MSX-DOS program: files on the disk | MSX2+ | `DOS1` |
@@ -84,6 +85,7 @@ Good starting points:
 | `s_vdpcmd` | VDP commands | MSX2 | `ROM_32K` |
 | `s_vgm` | VGM player (PSG, SCC, MSX-Music, MSX-Audio) | MSX1 | `ROM_ASCII16` |
 | `s_vgmfm` | VGM player with the Moonsound and Makoto cartridges | MSX1 | `ROM_ASCII16` |
+| `s_video` | video made by `msximg`, with the double buffer (`mgv`) | MSX2 | `ROM_ASCII16` |
 | `s_wavegm` | WaveGame | MSX1 | `ROM_32K` |
 | `s_wyz` | WYZ player | MSX1 | `ROM_32K` |
 | `s_wyz2` | WYZ player 2 | MSX1 | `ROM_32K` |
@@ -108,3 +110,4 @@ Good starting points:
 | `projects/tests/sound` | several PSG, sound chips, VGM and lVGM players; six variants of the options. The tests of a chip that is not there show SKIP |
 | `projects/tests/device` | light guns, with their signals and a slow display simulated; V9990 addresses, with a GFX9000 |
 | `projects/tests/library` | a library of your own (`TARGET = LIB`) and a program that links it |
+| `projects/tests/movie` | the video and cinematic players, with the frames, the segments and the music simulated; two variants: single and double buffer |

@@ -10,12 +10,12 @@
 #                                          from datasrc (msximg)
 #   make clean
 
-SAMPLES = s_aky s_arkos s_ayfx s_bios s_clock s_crypt s_dos s_dos0 s_dos2 s_dosmap \
+SAMPLES = s_aky s_arkos s_ayfx s_bios s_cine s_clock s_crypt s_dos s_dos0 s_dos2 s_dosmap \
 	s_draw s_drv s_game s_gm3 s_hello s_image s_jmega s_joystk s_keybrd s_lgun s_loc \
 	s_lpt s_lvgm s_mapper s_math s_menu s_mouse s_ndp s_neomap s_ntap s_onet \
 	s_pac s_paddle s_pcmenc s_pcmplay s_print s_psg s_pt3 s_qrcode s_qrtiny \
 	s_save s_scroll s_sm1 s_sprite s_sprtfx s_swsprt s_swtile s_sys s_text \
-	s_trilo s_usr s_v9990 s_vdpcmd s_vgm s_vgmfm s_wavegm s_wyz s_wyz2 s_zip
+	s_trilo s_usr s_v9990 s_vdpcmd s_vgm s_vgmfm s_video s_wavegm s_wyz s_wyz2 s_zip
 
 # every sample, then the ones that failed
 samples:
@@ -46,11 +46,11 @@ APPSIGN      = 1
 APPCOMPANY   = GL
 APPID        = XX
 
-include $(SAMPLE).mk
-
 # the SDK of this tree (make in MSXgl-alef builds it)
 MSXGL        ?= ../../build/msxgl
 MSXBIN       ?= ../../build/msxgl/bin/
+
+include $(SAMPLE).mk
 include $(MSXGL)/msxgl.mk
 
 # the options of the sample are in its .mk

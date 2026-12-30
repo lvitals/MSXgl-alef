@@ -1513,6 +1513,61 @@
 #endif
 
 //-----------------------------------------------------------------------------
+// VIDEO & CINEMATIC MODULES
+//-----------------------------------------------------------------------------
+
+// MGV player options (see engine/src/mgv/mgv.txt)
+#ifndef MGV_HAS_HEADER
+	#define MGV_HAS_HEADER				TRUE	// The videos have a header (msximg -head short or full)
+#endif
+#ifndef MGV_USE_DOUBLE_BUFFER
+	#define MGV_USE_DOUBLE_BUFFER		FALSE	// Decode in the hidden page (msximg -double)
+#endif
+#ifndef MGV_FORMAT_WIDTH
+	#define MGV_FORMAT_WIDTH			256		// Pixels of a line: 256 (Screen 5, 8 and 10 to 12) or 512 (Screen 6 and 7)
+#endif
+#ifndef MGV_FORMAT_BPP
+	#define MGV_FORMAT_BPP				4		// Bits per pixel: 2 (Screen 6), 4 (Screen 5 and 7) or 8 (Screen 8 and 10 to 12)
+#endif
+#ifndef MGV_FORMAT_POS_Y
+	#define MGV_FORMAT_POS_Y			0		// First line of the video on the screen
+#endif
+
+// MGC player options (see engine/src/mgc/mgc.txt)
+#ifndef MGC_USE_TILE
+	#define MGC_USE_TILE				TRUE	// Tile operators
+#endif
+#ifndef MGC_USE_SPRITE
+	#define MGC_USE_SPRITE				TRUE	// Sprite operators
+#endif
+#ifndef MGC_USE_PRINT
+	#define MGC_USE_PRINT				TRUE	// Text operators (the ones of the text frame need PRINT_USE_FRAME)
+#endif
+#ifndef MGC_USE_PALETTE
+	#define MGC_USE_PALETTE				TRUE	// Palette operators [MSX2/2+/TR]
+#endif
+#ifndef MGC_USE_AUDIO
+	#define MGC_USE_AUDIO				TRUE	// Music and sound effect operators
+#endif
+#ifndef MGC_USE_MOVIE
+	#define MGC_USE_MOVIE				TRUE	// Movie operators (MGV player) [MSX2/2+/TR]
+#endif
+#ifndef MGC_TASK_MAX
+	#define MGC_TASK_MAX				10		// Number of tasks at the same time
+#endif
+#ifndef MGC_CALL_MAX
+	#define MGC_CALL_MAX				4		// Number of nested sub-routines
+#endif
+// Format of the compressed assets
+// - MGC_COMPRESS_NONE ............ No compression
+// - MGC_COMPRESS_PLETTER ......... Pletter
+// - MGC_COMPRESS_BITBUSTER ....... Bitbuster
+// - MGC_COMPRESS_ZX0 ............. ZX0
+#ifndef MGC_COMPRESS
+	#define MGC_COMPRESS				MGC_COMPRESS_PLETTER
+#endif
+
+//-----------------------------------------------------------------------------
 // DEBUG & PROFILE
 //-----------------------------------------------------------------------------
 

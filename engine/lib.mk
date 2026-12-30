@@ -43,7 +43,7 @@ MODULES = arkos/akg_player arkos/akm_player arkos/aky_12ch_player \
 	device/lightgun device/msx-hid device/ninjatap device/pac device/paddle \
 	device/printer dos dos_mapper draw fsm game/bitfield game/menu game/pawn \
 	game/sequence game/state input input_manager localize math memory \
-	mglv/mglv_player msx-audio msx-music msxi/msxi_unpack ndp/ndp_player \
+	mgc/mgc_player mgv/mgv_player msx-audio msx-music msxi/msxi_unpack ndp/ndp_player \
 	network/obsonet pcm/pcmenc pcm/pcmplay print psg pt3/pt3_player scc \
 	scroll sprite_fx string system tile tool/disk_save tool/file tool/jis \
 	tool/kanji tool/mem_op tool/qrcode tool/reg tool/sign tool/tcl \
@@ -81,7 +81,7 @@ CFLAGS = --target=z80-bare -nostartfiles -O2 -DMSX_VERSION=MSX_$(MACHINE) \
 
 # a module out of a class or a machine
 #   tool/file  the files of MSX-DOS 2
-#   tile       the bitmap modes of MSX2
+#   tile, mgv/mgv_player  the bitmap modes of MSX2
 all:
 	@set -e; \
 	if ! $(MSXTOOL) newer $(OUT)/libmsxgl.a $(SRC) $(CONTENT) $(CONFIG); then exit 0; fi; \
@@ -101,7 +101,7 @@ all:
 	common=; \
 	for m in $(MODULES); do \
 		case " $(CLASSMODULES) " in *" $$m "*) continue;; esac; \
-		case $$m in tile) [ $(MACHINE) != 1 ] || continue;; esac; \
+		case $$m in tile|mgv/mgv_player) [ $(MACHINE) != 1 ] || continue;; esac; \
 		name $$m; \
 		cc $(TARGET_rom) 0 $(OBJ)/$$n $$m; \
 		case " $(OWNMODULES) " in \

@@ -53,6 +53,7 @@ projects: sdk
 	cd projects/tests/sound && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/device && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/library && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
+	cd projects/tests/movie && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 
 sdk: files libs
 
@@ -92,11 +93,12 @@ $(SDK)/bin/msxtool: $(MSXTOOL)
 $(SDK)/bin/msxdsk: tools/msxdsk/msxdsk.c $(SDK)/bin/msxtool
 	$(ALEFC) -o $@ tools/msxdsk/msxdsk.c
 
-# the packers of msximg and msxzip
+# the packers of msximg and msxzip, and the video encoder of msximg
 PACK = tools/common/pack.c tools/common/pack.h
+MGV  = tools/common/mgv.c tools/common/mgv.h
 
-$(SDK)/bin/msximg: tools/msximg/msximg.c $(PACK) $(SDK)/bin/msxtool
-	$(ALEFC) -o $@ tools/msximg/msximg.c tools/common/pack.c
+$(SDK)/bin/msximg: tools/msximg/msximg.c $(PACK) $(MGV) $(SDK)/bin/msxtool
+	$(ALEFC) -o $@ tools/msximg/msximg.c tools/common/pack.c tools/common/mgv.c
 
 $(SDK)/bin/msxloc: tools/msxloc/msxloc.c tools/msxloc/charmap.h $(SDK)/bin/msxtool
 	$(ALEFC) -o $@ tools/msxloc/msxloc.c
@@ -124,4 +126,5 @@ clean: $(MSXTOOL)
 		projects/tests/regression/build projects/tests/features/build \
 		projects/tests/compress/build projects/tests/mapper/build \
 		projects/tests/sound/build projects/tests/device/build \
-		projects/tests/library/build projects/tests/library/lib/build build $(MSXTOOL)
+		projects/tests/library/build projects/tests/library/lib/build \
+		projects/tests/movie/build build $(MSXTOOL)

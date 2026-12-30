@@ -8,6 +8,8 @@
  *          [-tiles3banks] [-tilesunique] [-offset n]
  *          [-compress format] [-split n] [-tabdef] [-copy [file]] [-nodate]
  *          [-notitle]
+ *          mgv: [-frameskip 1..15] [-freq 50|60] [-double] [-loop]
+ *          [-seg 8K|16K|0] [-head full|short|none] [-load percent]
  *
  * The modes:
  *   bmp   the pixels of numX x numY blocks of sizeX x sizeY pixels from
@@ -25,6 +27,11 @@
  *         and the colors (two for each line of 8 pixels) of its tiles
  *   gm2i  the same in two frames to be shown in turn, whose colors mix
  *   mc    SCREEN 3: the names and the patterns, blocks of 4x4 pixels
+ *   mgv   a video (engine/src/mgv/mgv.txt), -color p4 (default), p2, rgb8,
+ *         yjk or yjkp. Its frames are the blocks of the image, or the images
+ *         in.png, when it has a number (frames/%04d.png: from 0 or 1), of 256
+ *         or 512 pixels in width. The palette, one for all the frames, is in
+ *         the video
  *   sc2 ... sc12   the mode and the colors of a screen
  *
  * The palette of -pal custom is made from the image, and written in a table
@@ -34,6 +41,12 @@
  * bytes (-split), for the segments of a ROM. A .bin file has the bytes only,
  * one file for each table. -tabdef writes out_def.h with the sizes of the
  * tables, and the unpacked part of the data that each one has.
+ *
+ * A frame of the video is shown each -frameskip frames of the screen (6) of
+ * -freq Hz (60). -double makes the frames for the double buffer of the player.
+ * The data is for segments of -seg bytes (16K; 0: only one). -load is the part
+ * of the time that the player can use to decode, in % (85): with less, the
+ * video is larger.
  */
 #include <ctype.h>
 #include <stdarg.h>
@@ -42,6 +55,7 @@
 #include <string.h>
 #include <time.h>
 #include "../common/pack.h"
+#include "../common/mgv.h"
 
 #define VERSION "1.22.1"
 
@@ -452,7 +466,7 @@ loadpng(const char *path, int *w, int *h)
 /*
  * Parameters
  */
-enum { ModeBitmap, ModeSprite, ModeGM2, ModeGM2i, ModeMC };
+enum { ModeBitmap, ModeSprite, ModeGM2, ModeGM2i, ModeMC, ModeMGV };
 enum { PalMSX1, PalMSX2, PalInput, PalCustom };
 enum { ColorP1, ColorP2, ColorP4, ColorP6, ColorRGB8, ColorRGB16, ColorYJK, ColorYJKP, ColorYUV, ColorYUVP };
 
@@ -460,7 +474,7 @@ static const struct { const char *name; int bpc, pal; } Colors[] = {
 	{ "p1", 1, 0 }, { "p2", 2, 4 }, { "p4", 4, 16 }, { "p6", 8, 64 }, { "rgb8", 8, 0 }, { "rgb16", 16, 0 },
 	{ "yjk", 8, 0 }, { "yjkp", 8, 16 }, { "yuv", 8, 0 }, { "yuvp", 8, 16 },
 };
-static const char *const ModeNames[] = { "Bitmap", "Sprite", "GM2", "GM2i", "Multicolor" };
+static const char *const ModeNames[] = { "Bitmap", "Sprite", "GM2", "GM2i", "Multicolor", "MGV" };
 
 /* the screens: the mode and the colors */
 static const struct { const char *name; int mode, color; } Screens[] = {
@@ -468,7 +482,7 @@ static const struct { const char *name; int mode, color; } Screens[] = {
 	{ "mc", ModeMC, -1 }, { "sc2", ModeGM2, -1 }, { "sc3", ModeMC, -1 }, { "sc4", ModeGM2, -1 },
 	{ "sc5", ModeBitmap, ColorP4 }, { "sc6", ModeBitmap, ColorP2 }, { "sc7", ModeBitmap, ColorP4 },
 	{ "sc8", ModeBitmap, ColorRGB8 }, { "sc10", ModeBitmap, ColorYJKP }, { "sc11", ModeBitmap, ColorYJKP },
-	{ "sc12", ModeBitmap, ColorYJK },
+	{ "sc12", ModeBitmap, ColorYJK }, { "mgv", ModeMGV, -1 },
 };
 #define COUNT(a) (int)(sizeof (a) / sizeof (a)[0])
 
@@ -486,6 +500,7 @@ static struct
 	u32 transColor, palInput[64];
 	int color, pal24, pal16, tabdef, banks, unique, offset, comp, split, bin;
 	PackOptions pack;
+	MgvOptions mgv;
 	int bTitle, bDate, bAddCopy, nlayers;
 	struct Layer layers[16];
 } P;
@@ -1038,18 +1053,26 @@ assign(struct Color *c, int nc, const u32 *pal, int n, int *worst)
 	return total;
 }
 
+static struct Color *colors;
+static int ncolors;
+
+/* count the colors of an image, or of one more */
 static void
-makepalette(const u32 *raw, int imageX, int imageY)
+countcolors(const u32 *raw, size_t pixels)
 {
 	static short where[32768];
-	struct Color *c = xmalloc(32768 * sizeof *c);
-	int nc = 0, n = P.palOffset + P.palOutCount - firstcolor(), i, k, turn, worst = 0;
-	u32 pal[64], *out = CustomPalette + firstcolor();
-	double least = 0;
+	struct Color *c;
+	int nc;
 	size_t p;
 
-	memset(where, -1, sizeof where);
-	for(p = 0; p < (size_t)imageX * imageY; p++){
+	if(colors == NULL){
+		colors = xmalloc(32768 * sizeof *colors);
+		memset(where, -1, sizeof where);
+		ncolors = 0;
+	}
+	c = colors;
+	nc = ncolors;
+	for(p = 0; p < pixels; p++){
 		u32 rgb = 0xFFFFFF & raw[p];
 		int key;
 
@@ -1064,6 +1087,18 @@ makepalette(const u32 *raw, int imageX, int imageY)
 		}
 		c[where[key]].count++;
 	}
+	ncolors = nc;
+}
+
+static void
+makepalette(void)
+{
+	struct Color *c = colors;
+	int nc = ncolors, n = P.palOffset + P.palOutCount - firstcolor(), i, k, turn, worst = 0;
+	u32 pal[64], *out = CustomPalette + firstcolor();
+	double least = 0;
+
+	colors = NULL;
 	for(i = 0; i < 64; i++)
 		pal[i] = 0;
 	if(nc <= n){
@@ -1131,8 +1166,11 @@ preparepalette(const u32 *raw, int imageX, int imageY)
 	if(P.palType == PalInput)
 		for(i = 0; i < P.palInCount; i++)
 			CustomPalette[i] = palettecolor(P.palInput[i]);
-	else if(P.palType == PalCustom)
-		makepalette(raw, imageX, imageY);
+	else if(P.palType == PalCustom){
+		if(raw != NULL)
+			countcolors(raw, (size_t)imageX * imageY);
+		makepalette();
+	}
 }
 
 static void
@@ -1288,19 +1326,90 @@ checkarea(int x, int y, int sx, int sy, int imageX, int imageY)
 /*
  * Bitmap
  */
+/* a line of sizeX pixels in the format of -color */
+static void
+bitmapline(const u32 *line, u32 transRGB, u32 black)
+{
+	u8 byte = 0, c;
+	int i;
+
+	for(i = 0; i < P.sizeX; i++){
+		u32 rgb = line[i];
+
+		switch(P.color){
+		case ColorRGB16:{
+			u16 c16 = grb16(rgb, P.bUseTrans, transRGB);
+
+			byte1((u8)(c16 & 0xFF));
+			byte1((u8)(c16 >> 8));
+			break;
+		}
+		case ColorRGB8:
+			byte1(grb8(rgb, P.bUseTrans, transRGB));
+			break;
+		case ColorP6:
+			byte1(colorindex(rgb, transRGB));
+			break;
+		case ColorP4:
+			c = colorindex(rgb, transRGB) & 0x0F;
+			byte |= (i & 1) == 0 ? (u8)(c << 4) : c;
+			if((i & 1) == 1 || i == P.sizeX - 1){
+				byte1(byte);
+				byte = 0;
+			}
+			break;
+		case ColorP2:
+			c = colorindex(rgb, transRGB) & 0x03;
+			byte |= (u8)(c << (6 - 2 * (i & 3)));
+			if((i & 3) == 3 || i == P.sizeX - 1){
+				byte1(byte);
+				byte = 0;
+			}
+			break;
+		case ColorP1:
+			if(P.bUseTrans ? rgb != transRGB : rgb != black)
+				byte |= (u8)(1 << (7 - (i & 7)));
+			if((i & 7) == 7 || i == P.sizeX - 1){
+				bits8(byte);
+				byte = 0;
+			}
+			break;
+		default:
+			if(i % 4 == 0){
+				u8 out[4];
+				int p;
+
+				encodeyjk(line + i, transRGB, out);
+				for(p = 0; p < 4; p++)
+					byte1(out[p]);
+			}
+		}
+	}
+}
+
+/* the colors of the image, and the ones that bitmapline() needs */
+static void
+bitmapcolors(u32 *raw, size_t pixels, u32 *transRGB, u32 *black)
+{
+	int full = P.pal24 || P.color == ColorRGB16 || P.color >= ColorYJK;
+	size_t k;
+
+	*transRGB = full ? P.transColor : 0xFFFFFF & color9(P.transColor);
+	*black = full ? 0 : 0xFFFFFF & color9(0);
+	for(k = 0; k < pixels; k++)
+		raw[k] = 0xFFFFFF & (full ? raw[k] : color9(raw[k]));
+}
+
 static void
 exportbitmap(u32 *raw, int imageX, int imageY)
 {
-	int full = P.pal24 || P.color == ColorRGB16 || P.color >= ColorYJK;
-	u32 transRGB = full ? P.transColor : 0xFFFFFF & color9(P.transColor), black = full ? 0 : 0xFFFFFF & color9(0);
-	int nx, ny, i, j;
-	size_t k;
+	u32 transRGB, black;
+	int nx, ny, j;
 	char b[64];
 
 	if(Colors[P.color].pal)
 		preparepalette(raw, imageX, imageY);
-	for(k = 0; k < (size_t)imageX * imageY; k++)
-		raw[k] = 0xFFFFFF & (full ? raw[k] : color9(raw[k]));
+	bitmapcolors(raw, (size_t)imageX * imageY, &transRGB, &black);
 	if(P.sizeX == 0 || P.sizeY == 0){
 		P.posX = P.posY = 0;
 		P.sizeX = imageX;
@@ -1319,69 +1428,159 @@ exportbitmap(u32 *raw, int imageX, int imageY)
 			checkarea(x0, y0, P.sizeX, P.sizeY, imageX, imageY);
 			spriteheader(nx + ny * P.numX);
 			for(j = 0; j < P.sizeY; j++){
-				const u32 *line = raw + (size_t)(y0 + j) * imageX + x0;
-				u8 byte = 0, c;
-
 				linebegin();
 				unit();
-				for(i = 0; i < P.sizeX; i++){
-					u32 rgb = line[i];
-
-					switch(P.color){
-					case ColorRGB16:{
-						u16 c16 = grb16(rgb, P.bUseTrans, transRGB);
-
-						byte1((u8)(c16 & 0xFF));
-						byte1((u8)(c16 >> 8));
-						break;
-					}
-					case ColorRGB8:
-						byte1(grb8(rgb, P.bUseTrans, transRGB));
-						break;
-					case ColorP6:
-						byte1(colorindex(rgb, transRGB));
-						break;
-					case ColorP4:
-						c = colorindex(rgb, transRGB) & 0x0F;
-						byte |= (i & 1) == 0 ? (u8)(c << 4) : c;
-						if((i & 1) == 1 || i == P.sizeX - 1){
-							byte1(byte);
-							byte = 0;
-						}
-						break;
-					case ColorP2:
-						c = colorindex(rgb, transRGB) & 0x03;
-						byte |= (u8)(c << (6 - 2 * (i & 3)));
-						if((i & 3) == 3 || i == P.sizeX - 1){
-							byte1(byte);
-							byte = 0;
-						}
-						break;
-					case ColorP1:
-						if(P.bUseTrans ? rgb != transRGB : rgb != black)
-							byte |= (u8)(1 << (7 - (i & 7)));
-						if((i & 7) == 7 || i == P.sizeX - 1){
-							bits8(byte);
-							byte = 0;
-						}
-						break;
-					default:
-						if(i % 4 == 0){
-							u8 out[4];
-							int p;
-
-							encodeyjk(line + i, transRGB, out);
-							for(p = 0; p < 4; p++)
-								byte1(out[p]);
-						}
-					}
-				}
+				bitmapline(raw + (size_t)(y0 + j) * imageX + x0, transRGB, black);
 				lineend("");
 			}
 		}
 	sprintf(b, "Total size : %lu bytes", TotalBytes);
 	tableend(b);
 	exportpalette();
+}
+
+/*
+ * Video: a frame is a block of the image, or of the images with a number
+ */
+
+/* the image i of a name with %d or %04d; NULL: there is none */
+static u32 *
+loadframes(int i, int *w, int *h)
+{
+	const char *p = strchr(P.inFile, '%'), *q;
+	char *path;
+	int digits = 0, zeros;
+	u32 *raw;
+	FILE *f;
+
+	if(p == NULL)
+		return i == 0 ? loadpng(P.inFile, w, h) : NULL;
+	zeros = p[1] == '0';
+	for(q = p + 1; *q >= '0' && *q <= '9'; q++)
+		digits = digits * 10 + *q - '0';
+	if(*q != 'd' || strchr(q, '%') != NULL || digits > 9)
+		fail("%s: the number is %%d or %%04d", P.inFile);
+	path = xmalloc(strlen(P.inFile) + 32);
+	sprintf(path, zeros ? "%.*s%0*d%s" : "%.*s%*d%s", (int)(p - P.inFile), P.inFile, zeros || digits > 1 ? digits : 1, i, q + 1);
+	f = fopen(path, "rb");
+	if(f == NULL){
+		free(path);
+		return NULL;
+	}
+	fclose(f);
+	raw = loadpng(path, w, h);
+	free(path);
+	return raw;
+}
+
+/* the frames of an image: their colors are counted, or they are encoded */
+static void
+eachframe(u32 *raw, int imageX, int imageY, int count)
+{
+	u32 transRGB = 0, black = 0;
+	int nx, ny, j;
+
+	if(P.sizeX == 0 || P.sizeY == 0){
+		P.sizeX = imageX;
+		P.sizeY = imageY;
+	}
+	if(!count)
+		bitmapcolors(raw, (size_t)imageX * imageY, &transRGB, &black);
+	for(ny = 0; ny < P.numY; ny++)
+		for(nx = 0; nx < P.numX; nx++){
+			int x0 = P.posX + nx * (P.sizeX + P.gapX), y0 = P.posY + ny * (P.sizeY + P.gapY);
+
+			checkarea(x0, y0, P.sizeX, P.sizeY, imageX, imageY);
+			nbytes = 0;
+			outLen = 0;
+			for(j = 0; j < P.sizeY; j++){
+				const u32 *line = raw + (size_t)(y0 + j) * imageX + x0;
+
+				if(count)
+					countcolors(line, P.sizeX);
+				else
+					bitmapline(line, transRGB, black);
+			}
+			if(!count)
+				mgv_frame(bytes);
+		}
+}
+
+static void
+exportvideo(void)
+{
+	static const int bpps[] = { 0, 0x00, 0x40, 0, 0x80, 0, 0, 0, 0xC0 };
+	int w, h, i, first, pass, line, len, bpc = Colors[P.color].bpc;
+	MgvStats stats;
+	char b[128];
+	u8 *data;
+	u32 *raw;
+
+	first = 0;
+	raw = loadframes(0, &w, &h);
+	if(raw == NULL)
+		raw = loadframes(first = 1, &w, &h);
+	if(raw == NULL)
+		fail("%s: no image 0 or 1", P.inFile);
+	for(pass = P.palType == PalCustom && Colors[P.color].pal ? 0 : 1; pass < 2; pass++){
+		if(pass == 1 && Colors[P.color].pal)
+			preparepalette(NULL, 0, 0);
+		if(P.sizeX == 0 || P.sizeY == 0){
+			P.sizeX = w;
+			P.sizeY = h;
+		}
+		if(pass == 1){
+			line = P.sizeX * bpc / 8;
+			if((P.sizeX != 256 && P.sizeX != 512) || (line != 128 && line != 256))
+				fail("-mode mgv: the lines have 256 pixels, or 512 with -color p2 and p4; not %i", P.sizeX);
+			if(P.sizeY > 212)
+				fail("-mode mgv: at most 212 lines, not %i", P.sizeY);
+			P.mgv.image = bpps[bpc] | (P.sizeX == 512 ? 0x20 : 0) | (P.color == ColorYJK ? 6 : P.color == ColorYJKP ? 5 : 4);
+			P.mgv.width = P.sizeX;
+			P.mgv.height = P.sizeY;
+			mgv_begin(&P.mgv, line * P.sizeY);
+			if(Colors[P.color].pal){
+				u8 table[32];
+				int from = P.pal16 ? 0 : P.palOffset, num = P.palOffset + P.palOutCount - from;
+
+				for(i = 0; i < num; i++){
+					u32 c = palette()[from + i];
+
+					table[i * 2] = (u8)((c >> 21 & 7) << 4 | (c >> 5 & 7));
+					table[i * 2 + 1] = (u8)(c >> 13 & 7);
+				}
+				mgv_palette(table, from, num);
+			}
+		}
+		for(i = first; ; i++){
+			if(raw == NULL && (raw = loadframes(i, &w, &h)) == NULL)
+				break;
+			eachframe(raw, w, h, pass == 0);
+			free(raw);
+			raw = NULL;
+		}
+	}
+	data = mgv_end(&len, &stats);
+
+	outLen = 0;
+	TotalBytes = 0;
+	header();
+	tablebegin("", "MGV video");
+	sprintf(b, "%i frames, %i segments", stats.frames, stats.segments);
+	comment(b);
+	for(i = 0; i < len; i++){
+		if(i % 16 == 0)
+			linebegin();
+		byte1(data[i]);
+		if(i % 16 == 15 || i == len - 1)
+			add("\n");
+	}
+	sprintf(b, "Total size : %lu bytes", TotalBytes);
+	tableend(b);
+	printf("%s: %i frames, %i bytes, %i segments; the slowest frame takes %.0f%% of its time\n", P.tabName, stats.frames, stats.bytes,
+		stats.segments, stats.worst);
+	if(stats.slow)
+		printf("%s: %i frame(s) need more than the %i%% of -load: they can last longer (-frameskip, or fewer lines)\n", P.tabName, stats.slow, P.mgv.load);
 }
 
 /*
@@ -1860,6 +2059,11 @@ main(int argc, char **argv)
 	P.banks = 1;
 	P.comp = -1;
 	P.bTitle = P.bDate = 1;
+	P.mgv.head = MgvHeadFull;
+	P.mgv.seg = 16384;
+	P.mgv.skip = 6;
+	P.mgv.freq = 60;
+	P.mgv.load = 85;
 	for(i = 2; i < argc; i++){
 		const char *a = argv[i];
 
@@ -1952,6 +2156,36 @@ main(int argc, char **argv)
 			P.split = (int)value(argv[++i]);
 			if(P.split <= 0)
 				fail("-split %s: bad size", argv[i]);
+		}else if(strcmp(a, "-frameskip") == 0){
+			NEED(1);
+			P.mgv.skip = (int)value(argv[++i]);
+			if(P.mgv.skip < 1 || P.mgv.skip > 15)
+				fail("-frameskip: 1 to 15");
+		}else if(strcmp(a, "-freq") == 0){
+			NEED(1);
+			P.mgv.freq = (int)value(argv[++i]);
+			if(P.mgv.freq != 50 && P.mgv.freq != 60)
+				fail("-freq: 50 or 60");
+		}else if(strcmp(a, "-double") == 0)
+			P.mgv.twopages = 1;
+		else if(strcmp(a, "-loop") == 0)
+			P.mgv.loop = 1;
+		else if(strcmp(a, "-seg") == 0){
+			NEED(1);
+			P.mgv.seg = (int)value(argv[++i]);
+			if(P.mgv.seg != 0 && P.mgv.seg != 8192 && P.mgv.seg != 16384)
+				fail("-seg: 8K, 16K or 0");
+		}else if(strcmp(a, "-head") == 0){
+			NEED(1);
+			i++;
+			P.mgv.head = strcmp(argv[i], "none") == 0 ? MgvHeadNone : strcmp(argv[i], "short") == 0 ? MgvHeadShort : MgvHeadFull;
+			if(P.mgv.head == MgvHeadFull && strcmp(argv[i], "full") != 0)
+				fail("-head %s not supported", argv[i]);
+		}else if(strcmp(a, "-load") == 0){
+			NEED(1);
+			P.mgv.load = (int)value(argv[++i]);
+			if(P.mgv.load < 1 || P.mgv.load > 100)
+				fail("-load: 1 to 100");
 		}else if(strcmp(a, "-trans") == 0){
 			NEED(1);
 			P.transColor = cvalue(argv[++i]);
@@ -2028,7 +2262,14 @@ main(int argc, char **argv)
 		int max;
 
 		P.bin = n > 4 && strcmp(P.outFile + n - 4, ".bin") == 0;
-		if(P.mode != ModeBitmap)
+		if(P.mode == ModeMGV){
+			if(P.color < 0)
+				P.color = ColorP4;
+			if(P.color != ColorP2 && P.color != ColorP4 && P.color != ColorRGB8 && P.color != ColorYJK && P.color != ColorYJKP)
+				fail("-mode mgv: -color p2, p4, rgb8, yjk or yjkp");
+			if(P.comp >= 0 || P.split || P.pal24)
+				fail("-mode mgv: no -compress, -split or -pal24");
+		}else if(P.mode != ModeBitmap)
 			P.color = P.mode == ModeSprite && P.color >= 0 ? P.color : P.mode == ModeSprite ? ColorRGB8 : ColorP4;
 		else if(P.color < 0)
 			P.color = ColorRGB8;
@@ -2053,6 +2294,11 @@ main(int argc, char **argv)
 			fail("-nozero cannot be used with -split");
 	}
 
+	if(P.mode == ModeMGV){
+		exportvideo();
+		writeout();
+		return 0;
+	}
 	raw = loadpng(P.inFile, &w, &h);
 	switch(P.mode){
 	case ModeSprite: exportsprite(raw, w, h); break;

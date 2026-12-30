@@ -444,6 +444,12 @@
 #define LIGHTGUN_GUNSTICK			(1 << 1) // MHT Ingenieros Gun-Stick
 #define LIGHTGUN_PHENIX				(1 << 2) // Phenix Light Gun
 
+// MGC_COMPRESS (0 to 3: numbers of the original MSXgl)
+#define MGC_COMPRESS_NONE			0 // No compression
+#define MGC_COMPRESS_PLETTER		2 // Pletter
+#define MGC_COMPRESS_BITBUSTER		3 // Bitbuster
+#define MGC_COMPRESS_ZX0			4 // ZX0
+
 //-----------------------------------------------------------------------------
 // MISC
 //-----------------------------------------------------------------------------
