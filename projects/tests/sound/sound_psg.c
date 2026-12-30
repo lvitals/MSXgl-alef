@@ -51,6 +51,8 @@ u8 CheckDevice(u8 dev)
 	CHECK(3, ReadChip(dev, PSG_REG_AMP_C) == 10 - dev);
 	CHECK(4, ReadChip(dev, PSG_REG_NOISE) == 0x11 + dev);
 	CHECK(5, PSG_GetRegister(REG(PSG_REG_AMP_C)) == 10 - dev);
+	CHECK(6, PSG_GetTone(CHAN(PSG_CHANNEL_B)) == 0x234 + dev);
+	CHECK(7, PSG_GetVolume(CHAN(PSG_CHANNEL_C)) == 10 - dev);
 	return 0;
 }
 

@@ -169,6 +169,7 @@ tamanho de um arquivo bruto, rode `make clean`.
 | `compress/rle0` | RLE0: sequências de zeros e dados brutos; o mais rápido | `msxzip -rle0` |
 | `compress/rle4` | RLE4: sequências de valores de 4 bits, para imagens de 16 cores | `msxzip -rle4` |
 | `compress/rle8` | RLE8: sequências de bytes | `msxzip -rle8` |
+| `compress/rleb` | RLEb: sequências de bits, para gráficos de 1 bit (fontes, máscaras); outros dados ficam maiores | `msxzip -rleb` |
 | `compress/pletter` | Pletter; até 64 KB | `msxzip -pletter` |
 | `compress/bitbuster`, `compress/bitbuster2` | Bitbuster 1.2 e 2 | `msxzip -bitbuster`, `-bitbuster2` |
 | `compress/lz48` | LZ48 | `msxzip -lz48` |

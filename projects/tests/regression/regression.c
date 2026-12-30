@@ -11,6 +11,7 @@
 #include "device/ninjatap.h"
 #include "vgm/vgm_player.h"
 #include "vgm/lvgm_player.h"
+#include "font/font_mgl_sys1.h"
 #include "../test.h"
 
 u8 Print_MergeColor(u8 color); // Not in print.h
@@ -314,6 +315,63 @@ u8 Test_Mixer()
 	return 0;
 }
 
+// What the module wrote is read back
+u8 Test_PSGRead()
+{
+	DisableInterrupt();
+	PSG_SetTone(PSG_CHANNEL_B, 0xABC);
+	PSG_SetRegister(PSG_REG_NOISE, 0x15);
+	PSG_SetMixer(0b00001001);
+	PSG_SetVolume(PSG_CHANNEL_B, 9);
+	PSG_SetVolume(PSG_CHANNEL_C, 6);
+	PSG_EnableEnvelope(PSG_CHANNEL_C, TRUE);
+	PSG_SetEnvelope(0x1234);
+	PSG_SetShape(0x0A);
+	u16 tone = PSG_GetTone(PSG_CHANNEL_B);
+	u8 noise = PSG_GetNoise();
+	u8 mixer = PSG_GetMixer();
+	u8 volB = PSG_GetVolume(PSG_CHANNEL_B);
+	u8 volC = PSG_GetVolume(PSG_CHANNEL_C);
+	u16 envelope = PSG_GetEnvelope();
+	u8 shape = PSG_GetShape();
+	PSG_Mute();
+	PSG_SetMixer(0);
+	EnableInterrupt();
+	CHECK(1, tone == 0xABC);
+	CHECK(2, noise == 0x15);
+	CHECK(3, mixer == 0b00001001);
+	CHECK(4, volB == 9);
+	CHECK(5, volC & PSG_F_ENV);
+	CHECK(6, envelope == 0x1234);
+	CHECK(7, shape == 0x0A);
+	return 0;
+}
+
+// The pattern on the screen is the one of the character in the font
+bool IsDrawn(const u8* font, u8 x, u8 chr)
+{
+	u8 idx;
+	u8 pattern[8];
+	VDP_ReadVRAM(g_ScreenLayoutLow + x, 0, &idx, 1);
+	VDP_ReadVRAM(g_ScreenPatternLow + idx * 8, 0, pattern, 8);
+	for (u8 i = 0; i < 8; ++i)
+		if (pattern[i] != font[4 + (chr - font[2]) * 8 + i])
+			return FALSE;
+	return TRUE;
+}
+
+u8 Test_FontSys1()
+{
+	VDP_SetMode(VDP_MODE_SCREEN1);
+	VDP_ClearVRAM();
+	Print_SetTextFont(g_Font_MGL_Sys1, 1);
+	Print_DrawTextAt(0, 0, "A_z");
+	CHECK(1, IsDrawn(g_Font_MGL_Sys1, 0, 'A'));
+	CHECK(2, IsDrawn(g_Font_MGL_Sys1, 1, '_'));
+	CHECK(3, IsDrawn(g_Font_MGL_Sys1, 2, 'Z')); // It has no lower case
+	return 0;
+}
+
 u8 Test_KeyboardBuffer()
 {
 	u8* kbNew = g_InputBufferNew;
@@ -575,6 +633,8 @@ const Test g_Tests[] =
 	{ "Scroll mask",    Test_ScrollMask },
 	{ "VADDR_HI",       Test_VAddr },
 	{ "PSG mixer",      Test_Mixer },
+	{ "PSG read",       Test_PSGRead },
+	{ "Font Sys1",      Test_FontSys1 },
 	{ "Keyb. buffer",   Test_KeyboardBuffer },
 	{ "V9990",          Test_V9990 },
 	{ "lVGM stop",      Test_LVGMStop },

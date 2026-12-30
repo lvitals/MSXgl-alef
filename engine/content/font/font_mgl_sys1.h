@@ -26,7 +26,7 @@ const unsigned char g_Font_MGL_Sys1[] =
 	0x88, // Data size [x|y]
 	0x88, // Font size [x|y]
 	0x21, // First character ASCII code (!)
-	0x00, // Last character ASCII code (
+	0x5F, // Last character ASCII code (_)
 // Sprite[0] (offset:4)
 // Sprite[1] (offset:4)
 	0x00, /* ........ */ 

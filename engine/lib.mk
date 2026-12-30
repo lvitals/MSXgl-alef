@@ -40,7 +40,8 @@ MODULES = arkos/akg_player arkos/akm_player arkos/aky_12ch_player \
 	compress/bitbuster compress/bitbuster2 compress/bitbuster2_vram \
 	compress/bitbuster_vram compress/lz48 compress/lz48_vram compress/pletter \
 	compress/pletter_vram compress/rle0 compress/rle0_vram compress/rle4 \
-	compress/rle4_vram compress/rle8 compress/rle8_vram compress/unpack_vram \
+	compress/rle4_vram compress/rle8 compress/rle8_vram \
+	compress/rleb compress/rleb_vram compress/unpack_vram \
 	compress/zx0 compress/zx0_vram compress_vram crypt debug device/joymega \
 	device/jsx device/lightgun device/lightgun_calib device/msx-hid \
 	device/ninjatap device/pac device/paddle device/printer dos dos_mapper draw \

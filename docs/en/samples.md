@@ -105,9 +105,11 @@ Good starting points:
 | `projects/tests/video_frequency` | diagnosis of `VIDEO_FREQ` |
 | `projects/tests/regression` | automated tests of the engine, OK or FAIL on the screen; two variants of the options |
 | `projects/tests/features` | the same for the features added after MSXgl 1.5.3 |
-| `projects/tests/compress` | the unpackers, to RAM and to VRAM, with the limits of 16 and 64 KB; sixteen variants: formats, data of `msxzip` or of the original packers, and MSX1 or MSX2 |
+| `projects/tests/compress` | the unpackers, to RAM and to VRAM, with the limits of 16 and 64 KB; eighteen variants: formats, data of `msxzip` or of the original packers, and MSX1 or MSX2 |
 | `projects/tests/mapper` | 16-bit mappers: segments above 255 and `set_bank` |
 | `projects/tests/sound` | several PSG, sound chips, VGM and lVGM players; six variants of the options. The tests of a chip that is not there show SKIP |
 | `projects/tests/device` | light guns, with their signals and a slow display simulated; V9990 addresses, with a GFX9000 |
 | `projects/tests/library` | a library of your own (`TARGET = LIB`) and a program that links it |
 | `projects/tests/movie` | the video and cinematic players, with the frames, the segments and the music simulated; two variants: single and double buffer |
+| `projects/tests/jsx` | JSX and JSX-C controllers, simulated by the openMSX script `jsx.tcl`; without it the tests show SKIP |
+| `projects/tests/dos` | `File_Copy` with MSX-DOS 2, including the errors: no source, no destination and disk full |

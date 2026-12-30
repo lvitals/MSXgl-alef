@@ -329,6 +329,63 @@ void PSG_EnableNoise(u8 chan, bool val);
 
 void PSG_EnableEnvelope(u8 chan, bool val);
 
+// Function: PSG_GetTone
+// Get the tone period of the given channel
+//
+// Parameters:
+//   chan - Channel to read (0 to 2; or PSG_CHANNEL_A, PSG_CHANNEL_B, PSG_CHANNEL_C)
+//
+// Return:
+//   Tone period (12-bits value)
+inline u16 PSG_GetTone(u8 chan)
+{
+	u8 reg = chan + (chan & 0x0F); // With several PSG, the PSG is in the bits #4 to #7
+	u8 low = PSG_GetRegister(reg);
+	return ((u16)(PSG_GetRegister(reg + 1) & 0x0F) << 8) | low;
+}
+
+// Function: PSG_GetNoise
+// Get the noise period
+//
+// Return:
+//   Noise period (5-bits value)
+inline u8 PSG_GetNoise() { return PSG_GetRegister(PSG_REG_NOISE) & 0x1F; }
+
+// Function: PSG_GetMixer
+// Get the mixer value, in the format of <PSG_SetMixer>
+//
+// Return:
+//   Mixer value (a bit is 1 when its tone or noise is enabled)
+inline u8 PSG_GetMixer() { return ~PSG_GetRegister(PSG_REG_MIXER) & 0x3F; }
+
+// Function: PSG_GetVolume
+// Get the volume of the given channel
+//
+// Parameters:
+//   chan - Channel to read (0 to 2; or PSG_CHANNEL_A, PSG_CHANNEL_B, PSG_CHANNEL_C)
+//
+// Return:
+//   Volume (4-bits value), plus PSG_F_ENV when the channel uses the envelope
+inline u8 PSG_GetVolume(u8 chan) { return PSG_GetRegister(PSG_REG_AMP_A + chan) & 0x1F; }
+
+// Function: PSG_GetEnvelope
+// Get the envelope period
+//
+// Return:
+//   Envelope period (16-bits value)
+inline u16 PSG_GetEnvelope()
+{
+	u8 low = PSG_GetRegister(PSG_REG_ENV);
+	return ((u16)PSG_GetRegister(PSG_REG_ENV + 1) << 8) | low;
+}
+
+// Function: PSG_GetShape
+// Get the envelope shape
+//
+// Return:
+//   Envelope shape (4-bits value)
+inline u8 PSG_GetShape() { return PSG_GetRegister(PSG_REG_SHAPE) & 0x0F; }
+
 #if (PSG_USE_NOTES)
 // Function: PSG_SetNote
 // Set the tone of a given channel from a note

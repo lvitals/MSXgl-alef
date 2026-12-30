@@ -173,6 +173,11 @@ The library works in indirect mode (`PSG_INDIRECT`): these functions change a
 buffer, and **nothing is heard until `PSG_Apply()`**, once per frame. A period
 is 111861 divided by the frequency in Hz: 254 for A4 (440 Hz).
 
+`PSG_GetTone`, `PSG_GetNoise`, `PSG_GetMixer`, `PSG_GetVolume`, `PSG_GetEnvelope`
+and `PSG_GetShape` read the current values: of the buffer in indirect mode, of the
+chip in direct mode. There, call them with the interrupts disabled: the BIOS also
+selects PSG registers.
+
 ## Several PSG
 
 `PSG_CHIP` is a sum of the chips to use, up to five PSG:

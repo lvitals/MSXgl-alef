@@ -2,7 +2,7 @@
 //
 //   msxzip -zx0 data.bin -o data.zx0 [-quick]
 //   msxzip -pletter data.bin -o data.pl5 [-incsize]
-//   msxzip -bitbuster|-bitbuster2|-lz48|-rle0|-rle4|-rle8 data.bin -o file
+//   msxzip -bitbuster|-bitbuster2|-lz48|-rle0|-rle4|-rle8|-rleb data.bin -o file
 //   msxzip -rlep data.bin -o data.rlep [-def auto|N] [-nodef] [-nozero] [-mask]
 //
 // The formats and the modules that unpack them are in ../common/pack.h.
@@ -79,7 +79,7 @@ int main(int argc, char **argv)
 	if (format < 0 || !in || !out) {
 		fprintf(stderr, "usage: msxzip -format file -o file\n"
 			"  -zx0 [-quick]  -pletter [-incsize]  -bitbuster  -bitbuster2  -lz48\n"
-			"  -rle0  -rle4  -rle8  -rlep [-def auto|N] [-nodef] [-nozero] [-mask]\n");
+			"  -rle0  -rle4  -rle8  -rleb  -rlep [-def auto|N] [-nodef] [-nozero] [-mask]\n");
 		return 1;
 	}
 	if (o.no_def && o.def_value)

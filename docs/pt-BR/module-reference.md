@@ -74,7 +74,7 @@ Cabeçalhos sem módulo: `core.h` (tipos `u8`, `i16`..., macros), `color.h`,
 
 | Módulo | Conteúdo | Funções principais |
 |---|---|---|
-| `psg` | PSG | `PSG_SetTone`, `PSG_SetVolume`, `PSG_Apply`, `PSG_Mute` |
+| `psg` | PSG | `PSG_SetTone`, `PSG_GetTone`, `PSG_SetVolume`, `PSG_Apply`, `PSG_Mute` |
 | `scc` | Konami SCC | `SCC_Initialize`, `SCC_LoadWaveform`, `SCC_SetFrequency` |
 | `msx-music`, `msx-audio` | FM | `..._Detect`, `..._SetRegister`, `..._Mute`, `MSXAudio_ADPCMLoad` |
 | `audio/opl4` | Moonsound (OPL2/3/4) | `OPL4_Initialize`, `OPL4_SetWaveRegister`, `OPL4_WaveLoad`, `OPL4_Mute` |
@@ -99,6 +99,7 @@ Cabeçalhos sem módulo: `core.h` (tipos `u8`, `i16`..., macros), `color.h`,
 | `compress/rle0` | `RLE0_UnpackToRAM`, `RLE0_UnpackToVRAM` |
 | `compress/rle4` | `RLE4_UnpackToRAM`, `RLE4_UnpackToVRAM` |
 | `compress/rle8` | `RLE8_UnpackToRAM`, `RLE8_UnpackToVRAM` |
+| `compress/rleb` | `RLEb_UnpackToRAM`, `RLEb_UnpackToVRAM` |
 | `compress/pletter` | `Pletter_UnpackToRAM`, `Pletter_UnpackToVRAM` |
 | `compress/bitbuster` | `Bitbuster_UnpackToRAM`, `Bitbuster_UnpackToVRAM` |
 | `compress/bitbuster2` | `Bitbuster2_UnpackToRAM`, `Bitbuster2_UnpackToVRAM` |

@@ -104,9 +104,11 @@ em `build/s_game_<formato>/`. As opções de mapper do emulador estão em
 | `projects/tests/video_frequency` | diagnóstico do `VIDEO_FREQ` |
 | `projects/tests/regression` | testes automáticos do engine, com OK ou FAIL na tela; duas variantes de opções |
 | `projects/tests/features` | o mesmo para os recursos acrescentados depois da MSXgl 1.5.3 |
-| `projects/tests/compress` | os descompressores, para RAM e VRAM, com os limites de 16 e 64 KB; dezesseis variantes: formatos, dados do `msxzip` ou dos compressores originais, e MSX1 ou MSX2 |
+| `projects/tests/compress` | os descompressores, para RAM e VRAM, com os limites de 16 e 64 KB; dezoito variantes: formatos, dados do `msxzip` ou dos compressores originais, e MSX1 ou MSX2 |
 | `projects/tests/mapper` | mappers de 16 bits: segmentos acima de 255 e `set_bank` |
 | `projects/tests/sound` | vários PSGs, chips de som, players VGM e lVGM; seis variantes de opções. Os testes de um chip ausente mostram SKIP |
 | `projects/tests/device` | pistolas de luz, com os sinais e uma tela lenta simulados; endereços do V9990, com uma GFX9000 |
 | `projects/tests/library` | uma biblioteca do usuário (`TARGET = LIB`) e um programa que a liga |
 | `projects/tests/movie` | os players de vídeo e de cinemáticas, com os quadros, os segmentos e a música simulados; duas variantes: um e dois buffers |
+| `projects/tests/jsx` | controles JSX e JSX-C, simulados pelo script `jsx.tcl` do openMSX; sem ele os testes mostram SKIP |
+| `projects/tests/dos` | `File_Copy` com MSX-DOS 2, inclusive os erros: sem origem, sem destino e disco cheio |

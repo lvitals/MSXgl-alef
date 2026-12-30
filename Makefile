@@ -54,6 +54,8 @@ projects: sdk
 	cd projects/tests/device && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/library && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 	cd projects/tests/movie && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
+	cd projects/tests/jsx && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
+	cd projects/tests/dos && $(MAKE) ALEFC=$(ALEFC) MSXGL=../../../$(SDK) MSXBIN=../../../$(SDK)/bin/
 
 sdk: files libs
 
@@ -127,4 +129,5 @@ clean: $(MSXTOOL)
 		projects/tests/compress/build projects/tests/mapper/build \
 		projects/tests/sound/build projects/tests/device/build \
 		projects/tests/library/build projects/tests/library/lib/build \
-		projects/tests/movie/build build $(MSXTOOL)
+		projects/tests/movie/build projects/tests/jsx/build \
+		projects/tests/dos/build build $(MSXTOOL)

@@ -4,6 +4,7 @@
 //   rle0        compress/rle0         runs of zeros and raw data
 //   rle4        compress/rle4         runs of 4-bit values
 //   rle8        compress/rle8         runs of bytes
+//   rleb        compress/rleb         runs of bits, for 1-bit graphics
 //   pletter     compress/pletter      Pletter 0.5, by XL2S Entertainment
 //   bitbuster   compress/bitbuster    Bitbuster 1.2, by Team Bomba
 //   bitbuster2  compress/bitbuster2   Bitbuster 2, by Arjan Bakker

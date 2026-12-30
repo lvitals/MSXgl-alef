@@ -167,6 +167,7 @@ changing the size of a raw file, run `make clean`.
 | `compress/rle0` | RLE0: runs of zeros and raw data; the fastest | `msxzip -rle0` |
 | `compress/rle4` | RLE4: runs of 4-bit values, for 16-colour images | `msxzip -rle4` |
 | `compress/rle8` | RLE8: runs of bytes | `msxzip -rle8` |
+| `compress/rleb` | RLEb: runs of bits, for 1-bit graphics (fonts, masks); other data get larger | `msxzip -rleb` |
 | `compress/pletter` | Pletter; up to 64 KB | `msxzip -pletter` |
 | `compress/bitbuster`, `compress/bitbuster2` | Bitbuster 1.2 and 2 | `msxzip -bitbuster`, `-bitbuster2` |
 | `compress/lz48` | LZ48 | `msxzip -lz48` |

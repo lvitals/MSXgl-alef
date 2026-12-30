@@ -173,6 +173,11 @@ A biblioteca trabalha no modo indireto (`PSG_INDIRECT`): essas funções mudam u
 buffer, e **nada soa até `PSG_Apply()`**, uma vez por quadro. O período é 111861
 dividido pela frequência em Hz: 254 para o Lá 4 (440 Hz).
 
+`PSG_GetTone`, `PSG_GetNoise`, `PSG_GetMixer`, `PSG_GetVolume`, `PSG_GetEnvelope`
+e `PSG_GetShape` leem os valores atuais: do buffer no modo indireto, do chip no modo
+direto. Neste, chame-as com as interrupções desligadas: a BIOS também seleciona
+registradores do PSG.
+
 ## Vários PSGs
 
 `PSG_CHIP` é a soma dos chips a usar, até cinco PSGs:

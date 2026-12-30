@@ -10,6 +10,8 @@
 #elif (TEST_LZ)
 #include "compress/lz48.h"
 #include "compress/zx0.h"
+#elif (TEST_BITS)
+#include "compress/rleb.h"
 #else
 #include "compress.h"
 #include "compress/rle0.h"
@@ -58,6 +60,8 @@ INCLUDE_BIN(g_Bitbuster2,  "../../samples/content/zip/data10.bb2");
 #elif (TEST_LZ)
 INCLUDE_BIN(g_LZ48,        "../../samples/content/zip/data10.z48");
 INCLUDE_BIN(g_ZX0,         "../../samples/content/zip/data10.zx0");
+#elif (TEST_BITS)
+INCLUDE_PACKED(g_RLEb,     "runs.rlb");
 #else
 INCLUDE_PACKED(g_RLE0,     "runs.rl0");
 INCLUDE_PACKED(g_RLE4,     "runs.rl4");
@@ -284,6 +288,29 @@ u8 Test_16K()
 	TRY_16K(2, ZX0);
 	return 0;
 }
+#elif (TEST_BITS)
+TEST(RLEb)
+
+// Runs of bits given by hand: long ones, empty ones and an end inside a run
+u8 Test_Bits()
+{
+	static const u8 packed[] = { 0, 4, 8, 1, 3, 255, 0, 10, 7, 0, 0 };
+	static const u8 data[] = { 0xF0, 0x08 };
+	Mem_Set(EMPTY, g_RAM, 64);
+	RLEb_UnpackToRAM(packed, g_RAM);
+	CHECK(1, IsSame(g_RAM, data, 2)); // 4 x 1, 8 x 0, 1, 3 x 0
+	for (u8 i = 2; i < 35; ++i) // 265 x 1
+		CHECK(2, g_RAM[i] == 0xFF);
+	CHECK(3, (g_RAM[35] == 0x80) && (g_RAM[36] == EMPTY)); // 1, 7 x 0
+	return 0;
+}
+
+u8 Test_16K()
+{
+	VDP_SetMode(VDP_MODE_SCREEN1);
+	TRY_16K(1, RLEb);
+	return 0;
+}
 #else
 TEST(RLE0)
 TEST(RLE4)
@@ -319,6 +346,9 @@ const Test g_Tests[] =
 #elif (TEST_LZ)
 	{ "LZ48",         Test_LZ48 },
 	{ "ZX0",          Test_ZX0 },
+#elif (TEST_BITS)
+	{ "RLEb",         Test_RLEb },
+	{ "RLEb bits",    Test_Bits },
 #else
 	{ "RLE0",         Test_RLE0 },
 	{ "RLE4",         Test_RLE4 },

@@ -1,6 +1,7 @@
 // Test of the 16-bit mappers. The segment 20 begins with 'L', the 276 with 'H'
 #include "msxgl.h"
 #include "rom_mapper.h"
+#include "font/font_mgl_sample6.h" // The BIOS, with its font, is not visible with the NEO-8 and NEO-16
 
 // The bank at 0x8000, the one of set_bank
 #if (ROM_MAPPER == ROM_NEO8)
@@ -53,7 +54,7 @@ void main()
 
 	VDP_SetMode(VDP_MODE_SCREEN0);
 	VDP_ClearVRAM();
-	Print_SetTextFont(PRINT_DEFAULT_FONT, 1);
+	Print_SetTextFont(g_Font_MGL_Sample6, 0);
 	Print_DrawTextAt(0, 0, "MSXgl 16-bit mapper test");
 	g_Line = 2;
 	g_Failed = 0;

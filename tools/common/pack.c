@@ -54,7 +54,7 @@ static void try_chunk(int i, int k, int n, int c)
 }
 
 //-----------------------------------------------------------------------------
-// RLE0, RLE4, RLE8
+// RLE0, RLE4, RLE8, RLEb
 
 static void pack_rle0(void)
 {
@@ -136,6 +136,36 @@ static int unpack_rle8(const u8 *p, u8 *out)
 		o += *p;
 	}
 	return o;
+}
+
+// the runs of 0 and of 1 bits, in turn; an empty run goes on with the same bit
+static void pack_rleb(void)
+{
+	int bit = 0, n = 0;
+	for (int i = 0; i < size * 8; i++) {
+		if ((data[i / 8] >> (7 - i % 8) & 1) != bit) {
+			put(n);
+			bit = !bit;
+			n = 0;
+		} else if (n == 255) {
+			put(255);
+			put(0);
+			n = 0;
+		}
+		n++;
+	}
+	put(n);
+	put(0);
+	put(0);
+}
+
+static int unpack_rleb(const u8 *p, u8 *out, int max)
+{
+	int o = 0;
+	for (int bit = 0; p[0] || p[1]; p++, bit = !bit)
+		for (int n = *p; n && o < max * 8; n--, o++)
+			out[o / 8] |= bit << (7 - o % 8);
+	return o / 8;
 }
 
 //-----------------------------------------------------------------------------
@@ -1157,6 +1187,7 @@ static int pack_rle(void (*pack)(void))
 static int do_rle0(const PackOptions *o) { (void)o; return pack_rle(pack_rle0); }
 static int do_rle4(const PackOptions *o) { (void)o; return pack_rle(pack_rle4); }
 static int do_rle8(const PackOptions *o) { (void)o; return pack_rle(pack_rle8); }
+static int do_rleb(const PackOptions *o) { (void)o; return pack_rle(pack_rleb); }
 static int do_rlep(const PackOptions *o)
 {
 	def_value = o->def_value;
@@ -1169,6 +1200,7 @@ static int do_rlep(const PackOptions *o)
 static void un_rle0(const PackOptions *o) { (void)o; out_size = unpack_rle0(in_data, out_data); }
 static void un_rle4(const PackOptions *o) { (void)o; out_size = unpack_rle4(in_data, out_data); }
 static void un_rle8(const PackOptions *o) { (void)o; out_size = unpack_rle8(in_data, out_data); }
+static void un_rleb(const PackOptions *o) { (void)o; out_size = unpack_rleb(in_data, out_data, size); }
 static void un_rlep(const PackOptions *o) { (void)o; out_size = unpack_rlep(in_data, out_data); }
 
 static const struct {
@@ -1180,6 +1212,7 @@ static const struct {
 	{ "rle0", "RLE0_UnpackTo", do_rle0, un_rle0 },
 	{ "rle4", "RLE4_UnpackTo", do_rle4, un_rle4 },
 	{ "rle8", "RLE8_UnpackTo", do_rle8, un_rle8 },
+	{ "rleb", "RLEb_UnpackTo", do_rleb, un_rleb },
 	{ "pletter", "Pletter_UnpackTo", pack_pletter, unpack_pletter },
 	{ "bitbuster", "Bitbuster_UnpackTo", pack_bitbuster, unpack_bitbuster },
 	{ "bitbuster2", "Bitbuster2_UnpackTo", pack_bitbuster2, unpack_bitbuster2 },
@@ -1208,8 +1241,8 @@ u8 *pack(int format, const PackOptions *o, const u8 *in, int in_len, int *out_le
 	data = in;
 	size = in_len;
 	packed_size = 0;
-	// the worst case: RLE4 and RLE8
-	packed = alloc((size_t)size * 2 + 1024);
+	// the worst cases: RLEb, then RLE4 and RLE8
+	packed = alloc((size_t)size * (formats[format].pack == do_rleb ? 8 : 2) + 1024);
 	check = alloc((size_t)size + 256);
 	run = alloc((size + 1) * sizeof(int));
 	cost = alloc((size + 1) * sizeof(int));
