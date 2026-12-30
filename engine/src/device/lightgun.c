@@ -23,8 +23,6 @@
 #define LIGHTGUN_COUNT_BLACK2		(LIGHTGUN_COUNT_WHITE + g_LightGun_Duration)
 #define LIGHTGUN_COUNT_GAME			(LIGHTGUN_COUNT_BLACK2 + g_LightGun_Duration)
 
-#define LIGHTGUN_CALIB_TIMEOUT		60
-
 //=============================================================================
 // VARIABLES
 //=============================================================================
@@ -52,7 +50,6 @@ u8 g_LightGun_Duration = LIGHTGUN_FRAME_DURATION;
 
 // Light gun detection frames latency
 u8 g_LightGun_Latency = LIGHTGUN_FRAME_LATENCY;
-
 
 //=============================================================================
 // FUNCTIONS
@@ -127,57 +124,5 @@ LightGun_Phenix_Update_Timeout:
 		g_LightGun_CB(LIGHTGUN_EVENT_GAME);
 	return;
 }
-
-#if (LIGHTGUN_USE_CALIBRATE)
-
-//-----------------------------------------------------------------------------
-// Wait for a frame then read the light gun
-static void LightGun_Phenix_ReadFrame()
-{
-	Halt();
-	g_LightGun_Value = LightGun_Read(g_LightGun_Port);
-}
-
-//-----------------------------------------------------------------------------
-// Calibrate the Phenix light gun.
-bool LightGun_Phenix_Calibrate()
-{
-	// Set black screen
-	g_LightGun_CB(LIGHTGUN_EVENT_CALIB_BLACK);
-
-	// Wait for the trigger, once released
-	do LightGun_Phenix_ReadFrame();
-	while (LightGun_Phenix_GetTriggerA());
-	do LightGun_Phenix_ReadFrame();
-	while (!LightGun_Phenix_GetTriggerA());
-
-	// The light of the black screen (the gun aims elsewhere) would be a latency of 1 frame
-	bool ret = FALSE;
-	if (!LightGun_Phenix_GetLight())
-	{
-		// Set white screen
-		g_LightGun_CB(LIGHTGUN_EVENT_CALIB_WHITE);
-
-		// Count the frames until the light gun sees it
-		for (u8 count = 1; count <= LIGHTGUN_CALIB_TIMEOUT; ++count)
-		{
-			LightGun_Phenix_ReadFrame();
-			if (LightGun_Phenix_GetLight())
-			{
-				LightGun_SetFrameLatency(count);
-				ret = TRUE;
-				break;
-			}
-		}
-	}
-
-	// The trigger still pressed does not start a detection
-	g_LightGun_TrigPrev = TRUE;
-	g_LightGun_State = LIGHTGUN_STATE_IDLE;
-	g_LightGun_CB(LIGHTGUN_EVENT_GAME);
-	return ret;
-}
-
-#endif // (LIGHTGUN_USE_CALIBRATE)
 
 #endif // ((LIGHTGUN_DRIVER & LIGHTGUN_PHENIX) && LIGHTGUN_USE_UPDATE)

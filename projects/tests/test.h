@@ -51,6 +51,10 @@ void RunTests(const c8* title, const Test* tests, u8 num)
 	for (u8 i = 0; i < num; ++i)
 		g_Results[i] = tests[i].Function();
 
+	#ifdef TESTS_DONE // What the tests leave and the results need back
+	TESTS_DONE();
+	#endif
+
 	// The results, in two columns
 	VDP_SetMode(VDP_MODE_SCREEN0);
 	VDP_ClearVRAM();

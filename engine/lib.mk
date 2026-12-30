@@ -36,19 +36,21 @@ TARGET_dos2   = DOS2
 
 MODULES = arkos/akg_player arkos/akm_player arkos/aky_12ch_player \
 	arkos/aky_6ch_player arkos/aky_9ch_player arkos/aky_darky_player \
-	arkos/aky_player audio/opl4 audio/opna ayfx/ayfx_player bios clock \
-	compress compress/bitbuster compress/bitbuster2 compress/lz48 \
-	compress/pletter compress/rle0 compress/rle4 compress/rle8 \
-	compress/unpack_vram compress/zx0 crypt debug device/joymega device/jsx \
-	device/lightgun device/msx-hid device/ninjatap device/pac device/paddle \
-	device/printer dos dos_mapper draw fsm game/bitfield game/menu game/pawn \
-	game/sequence game/state input input_manager localize math memory \
-	mgc/mgc_player mgv/mgv_player msx-audio msx-music msxi/msxi_unpack ndp/ndp_player \
-	network/obsonet pcm/pcmenc pcm/pcmplay print psg pt3/pt3_player scc \
-	scroll sprite_fx string system tile tool/disk_save tool/file tool/jis \
-	tool/kanji tool/mem_op tool/qrcode tool/reg tool/sign tool/tcl \
-	trilo/trilo_scc_player v9990 vdp vgm/lvgm_player \
-	vgm/vgm_player wyz/wyz_player \
+	arkos/aky_player audio/opl4 audio/opna ayfx/ayfx_player bios clock compress \
+	compress/bitbuster compress/bitbuster2 compress/bitbuster2_vram \
+	compress/bitbuster_vram compress/lz48 compress/lz48_vram compress/pletter \
+	compress/pletter_vram compress/rle0 compress/rle0_vram compress/rle4 \
+	compress/rle4_vram compress/rle8 compress/rle8_vram compress/unpack_vram \
+	compress/zx0 compress/zx0_vram compress_vram crypt debug device/joymega \
+	device/jsx device/lightgun device/lightgun_calib device/msx-hid \
+	device/ninjatap device/pac device/paddle device/printer dos dos_mapper draw \
+	fsm game/bitfield game/menu game/pawn game/sequence game/state input \
+	input_manager localize math memory mgc/mgc_player mgv/mgv_player msx-audio \
+	msx-music msxi/msxi_unpack ndp/ndp_player network/obsonet pcm/pcmenc \
+	pcm/pcmplay print psg pt3/pt3_player scc scroll sprite_fx string system \
+	tile tool/disk_save tool/file tool/jis tool/kanji tool/mem_op tool/qrcode \
+	tool/reg tool/sign tool/tcl trilo/trilo_scc_player v9990 vdp \
+	vgm/lvgm_player vgm/vgm_player wyz/wyz_player \
 	joystick keyboard mouse standalone/ayfx_player tool/qrcode_tiny \
 	wyz/wyz_player2
 

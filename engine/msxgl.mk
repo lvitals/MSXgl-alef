@@ -70,12 +70,14 @@
 
 include $(MSXGL)/target/$(TARGET).mk
 
-# the unpackers to VRAM have a common module
-ifneq ($(filter compress compress/%,$(MODULES)),)
-ifeq ($(filter compress/unpack_vram,$(MODULES)),)
-MODULES      += compress/unpack_vram
-endif
-endif
+# the parts of a module in a file of their own, <module>_<part>: a program has
+# them only when it calls their functions
+WITHVRAM      = compress compress/bitbuster compress/bitbuster2 compress/lz48 \
+	compress/pletter compress/rle0 compress/rle4 compress/rle8 compress/zx0
+PARTS         = $(patsubst %,%_vram,$(filter $(WITHVRAM),$(MODULES))) \
+	$(if $(filter $(WITHVRAM),$(MODULES)),compress/unpack_vram) \
+	$(if $(filter device/lightgun,$(MODULES)),device/lightgun_calib)
+MODULES      := $(MODULES) $(filter-out $(MODULES),$(PARTS))
 
 ALEFC        ?= alefc
 MACHINE      ?= 1

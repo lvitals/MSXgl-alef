@@ -28,7 +28,7 @@ Bons pontos de partida:
 
 | Sample | O que mostra | Máquina | Formato |
 |---|---|---|---|
-| `s_aky` | players Arkos AKY (3, 6 e 9 canais) com efeitos sonoros | MSX1 | `ROM_ASCII8` |
+| `s_aky` | players Arkos AKY (3, 6, 9 e 12 canais) com efeitos sonoros | MSX1 | `ROM_ASCII8` |
 | `s_arkos` | players do Arkos Tracker II (AKG, AKM, AKY, AKY 6 canais, Darky) | MSX1 | `ROM_ASCII8` |
 | `s_ayfx` | efeitos sonoros ayFX sobre música PT3 | MSX2 | `ROM_32K` |
 | `s_bios` | chamadas da BIOS | MSX1 | `ROM_32K` |

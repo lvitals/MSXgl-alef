@@ -29,7 +29,7 @@ Good starting points:
 
 | Sample | Shows | Machine | Format |
 |---|---|---|---|
-| `s_aky` | Arkos AKY players (3, 6 and 9 channels) with sound effects | MSX1 | `ROM_ASCII8` |
+| `s_aky` | Arkos AKY players (3, 6, 9 and 12 channels) with sound effects | MSX1 | `ROM_ASCII8` |
 | `s_arkos` | Arkos Tracker II players (AKG, AKM, AKY, 6-channel AKY, Darky) | MSX1 | `ROM_ASCII8` |
 | `s_ayfx` | ayFX sound effects over PT3 music | MSX2 | `ROM_32K` |
 | `s_bios` | BIOS calls | MSX1 | `ROM_32K` |

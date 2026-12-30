@@ -58,6 +58,7 @@ u8 ReadGun(u8 port)
 #define Joystick_Read(port)			ReadGun(port)
 #define Halt()						NextFrame()
 #include "../../../engine/src/device/lightgun.c"
+#include "../../../engine/src/device/lightgun_calib.c"
 #undef Halt
 
 //=============================================================================

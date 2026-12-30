@@ -3,7 +3,7 @@
 // ██  ▀  █▄  ▀██▄ ▀ ▄█ ▄▀▀ █  │  ▀█▄  ▄▀██ ▄█▄█ ██▀▄ ██  ▄███
 // █  █ █  ▀▀  ▄█  █  █ ▀▄█ █▄ │  ▄▄█▀ ▀▄██ ██ █ ██▀  ▀█▄ ▀█▄▄
 // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀────────┘                 ▀▀
-//  Arkos Tracker AKY sample: the 3, 6 and 9 channels replayers with sound effects
+//  Arkos Tracker AKY sample: the 3, 6, 9 and 12 channels replayers with sound effects
 //─────────────────────────────────────────────────────────────────────────────
 // The program of s_arkos.c with the AKY replayers only (see SAMPLE_AKY).
 // Back key: play the next sound effect. It is played by the first PSG with the

@@ -241,7 +241,7 @@ msximg frames/%04d.png -out build/intro.bin -mode mgv -pal custom -pal16 -frames
 | `-loop` | go back to the first frame at the end |
 | `-seg` | size of the segments: `16K` (default), `8K` or `0` (only one) |
 | `-load n` | part of the time that the decoder can use, in % (default 85). The interrupts are not counted. When a frame needs more, `msximg` tells it: use fewer lines or a larger `-frameskip` |
-| `-head` | `full` (default), `short` or `none` |
+| `-head` | `full` (default), `short` or `none` (with `MGV_HAS_HEADER=FALSE`) |
 
 The player (`mgv/mgv_player`, MSX2) has its format in options of
 `msxgl_config.h`, which need `LIBSRC` to be changed: `MGV_USE_DOUBLE_BUFFER`,
@@ -294,6 +294,12 @@ module works with any mapper and any music player: the program gives it a
 function that changes the segment of the data (`MGC_SetSegmentCallback`) and the
 functions of the player (`MGC_SetAudio`). `s_cine` is the complete example; the
 commands are in `mgc/mgc_player.h` and the rules in `engine/src/mgc/mgc.txt`.
+
+With `LIBSRC`, leave out what the cinematic does not use: `MGC_USE_TILE`,
+`MGC_USE_SPRITE`, `MGC_USE_PRINT`, `MGC_USE_PALETTE`, `MGC_USE_AUDIO` and
+`MGC_USE_MOVIE`. `MGC_COMPRESS` is the format of the compressed assets
+(`MGC_COMPRESS_PLETTER` by default; `_BITBUSTER`, `_ZX0` or `_NONE`),
+`MGC_TASK_MAX` and `MGC_CALL_MAX` the limits of tasks and nested calls.
 
 ## Localization: msxloc
 

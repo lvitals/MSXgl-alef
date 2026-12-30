@@ -38,6 +38,7 @@
 #include "arkos/aky_darky_player.h"
 #if (SAMPLE_AKY)
 #include "arkos/aky_9ch_player.h"
+#include "arkos/aky_12ch_player.h"
 #endif
 
 // Library's logo
@@ -95,12 +96,14 @@ extern const u8 g_AKY_Justaddcream[];
 extern const u8 g_AKY_Sarkboteur[];
 extern const u8 g_AKY_6ch_TimelessMini[];
 extern const u8 g_AKY_9ch_TheLastV8[];
+extern const u8 g_AKY_12ch_CancinNueva[];
 
 // Function prototypes
 void AKY3ch(u8 song, const void* data);
 void AKY6ch(u8 song, const void* data);
 void AKYDarky(u8 song, const void* data);
 void AKY9ch(u8 song, const void* data);
+void AKY12ch(u8 song, const void* data);
 
 
 //=============================================================================
@@ -164,6 +167,15 @@ const struct MusicEntry g_MusicEntryAKY_9CH[] =
 	{ "The Last V8 (by Rob Hubbard)         ", g_AKY_9ch_TheLastV8, 20 },
 	{ "The Last V8 (by Rob Hubbard)         ", g_AKY_9ch_TheLastV8, 20 },
 };
+
+// Musics list for AKY 12 channels replayer
+const struct MusicEntry g_MusicEntryAKY_12CH[] =
+{
+	{ "Cancion Nueva (by ?), on the 4 PSG   ", g_AKY_12ch_CancinNueva, 21 },
+	{ "Cancion Nueva (by ?), on the 4 PSG   ", g_AKY_12ch_CancinNueva, 21 },
+	{ "Cancion Nueva (by ?), on the 4 PSG   ", g_AKY_12ch_CancinNueva, 21 },
+	{ "Cancion Nueva (by ?), on the 4 PSG   ", g_AKY_12ch_CancinNueva, 21 },
+};
 #endif
 
 // Replayers data
@@ -180,6 +192,7 @@ const struct PlayerEntry g_PlayerEntry[] =
 	{ "AKY 6ch",          AKY6ch,   AKY6ch_Update,   NULL,     AKY6ch_InitSFX, AKY6ch_PlaySFX, AKY6ch_StopSFX, g_MusicEntryAKY_6CH },
 	{ "AKY Darky",        AKYDarky, AKYDarky_Update, NULL,     AKYDarky_InitSFX, AKYDarky_PlaySFX, AKYDarky_StopSFX, g_MusicEntryAKY_6CH },
 	{ "AKY 9ch (Darky)",  AKY9ch,   AKY9ch_Update,   NULL,     AKY9ch_InitSFX, AKY9ch_PlaySFX, AKY9ch_StopSFX, g_MusicEntryAKY_9CH },
+	{ "AKY 12ch (Ext+Darky)", AKY12ch, AKY12ch_Update, NULL,  AKY12ch_InitSFX, AKY12ch_PlaySFX, AKY12ch_StopSFX, g_MusicEntryAKY_12CH },
 #endif
 };
 
@@ -258,6 +271,14 @@ void AKY9ch(u8 song, const void* data)
 {
 	song;
 	AKY9ch_Play(data);
+}
+
+//-----------------------------------------------------------------------------
+// Dummy function to match AKY12ch_Play signature
+void AKY12ch(u8 song, const void* data)
+{
+	song;
+	AKY12ch_Play(data);
 }
 #endif
 

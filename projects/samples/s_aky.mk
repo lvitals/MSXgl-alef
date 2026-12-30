@@ -2,7 +2,7 @@
 
 MACHINE      = 1
 TARGET       = ROM_ASCII8
-MODULES      = arkos/aky_player arkos/aky_6ch_player arkos/aky_darky_player arkos/aky_9ch_player $(LIBS)
+MODULES      = arkos/aky_player arkos/aky_6ch_player arkos/aky_darky_player arkos/aky_9ch_player arkos/aky_12ch_player $(LIBS)
 SEGMENTS     = segment/s_arkos
 ROMSIZE      = 256
 APPID        = AY

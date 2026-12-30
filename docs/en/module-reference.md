@@ -104,7 +104,7 @@ Headers without a module: `core.h` (types `u8`, `i16`..., macros), `color.h`,
 | `compress/bitbuster2` | `Bitbuster2_UnpackToRAM`, `Bitbuster2_UnpackToVRAM` |
 | `compress/lz48` | `LZ48_UnpackToRAM`, `LZ48_UnpackToVRAM` |
 | `compress/zx0` | `ZX0_UnpackToRAM`, `ZX0_UnpackToVRAM` |
-| `compress/unpack_vram` | common part of the functions to VRAM, added by the build |
+| `compress/unpack_vram`, `*_vram` | the functions to VRAM, added by the build; only the programs that call them have them |
 
 ## Disk and network
 
@@ -113,6 +113,7 @@ Headers without a module: `core.h` (types `u8`, `i16`..., macros), `color.h`,
 | `dos` | MSX-DOS 1 and 2 | `DOS_OpenFCB`, `DOS_OpenHandle`, `DOS_ReadHandle`, `DOS_FindFirstEntry` |
 | `dos_mapper` | RAM mapper of MSX-DOS 2 | `DOSMapper_Init`, `DOSMapper_Alloc`, `DOSMapper_SetPage` |
 | `tool/disk_save` | save files | `DiskSave_Initialize`, `DiskSave_Save`, `DiskSave_Load` |
+| `tool/file` | copies a file, with MSX-DOS 2 (no header: declare the function) | `File_Copy` |
 | `network/obsonet` | ObsoNET card | `ONET_Initialize` |
 
 ## Tools

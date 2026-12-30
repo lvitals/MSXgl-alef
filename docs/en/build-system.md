@@ -168,6 +168,10 @@ Options worth knowing:
 | `AKY_USE_SFX` | `FALSE` | sound effects in the Arkos AKY players |
 | `LIGHTGUN_DRIVER` | all | the light guns to support |
 | `LIGHTGUN_FRAME_DURATION`, `LIGHTGUN_FRAME_LATENCY` | 2, 4 | detection of the Phenix, in frames |
+| `LIGHTGUN_USE_UPDATE`, `LIGHTGUN_USE_CALIBRATE` | `TRUE` | detection of the Phenix, and its calibration |
+| `PSG_`, `SCC_`, `MSXMUSIC_`, `MSXAUDIO_`, `OPL4_`, `OPNA_USE_CHANNEL` | `FALSE` | state of the channels |
+| `OPL4_USE_WAVE`, `OPL4_USE_RESUME` | `TRUE` | wave memory of the Moonsound; pause and resume |
+| `OPNA_USE_ADPCM`, `OPNA_USE_RESUME` | `TRUE` | samples of the Makoto; pause and resume |
 | `VGM_USE_*`, `LVGM_USE_*` | common chips | chips of the VGM and lVGM players |
 | `AYFX_BUFFER` | `AYFX_BUFFER_PT3` | where the effects are written |
 | `ARKOS_BUFFER_ADDR` | by machine | variables of the Arkos players |

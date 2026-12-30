@@ -168,6 +168,10 @@ Opções que vale conhecer:
 | `AKY_USE_SFX` | `FALSE` | efeitos sonoros nos players Arkos AKY |
 | `LIGHTGUN_DRIVER` | todas | as pistolas de luz aceitas |
 | `LIGHTGUN_FRAME_DURATION`, `LIGHTGUN_FRAME_LATENCY` | 2, 4 | detecção da Phenix, em quadros |
+| `LIGHTGUN_USE_UPDATE`, `LIGHTGUN_USE_CALIBRATE` | `TRUE` | detecção da Phenix, e a calibração |
+| `PSG_`, `SCC_`, `MSXMUSIC_`, `MSXAUDIO_`, `OPL4_`, `OPNA_USE_CHANNEL` | `FALSE` | estado dos canais |
+| `OPL4_USE_WAVE`, `OPL4_USE_RESUME` | `TRUE` | memória de ondas do Moonsound; pausa e retomada |
+| `OPNA_USE_ADPCM`, `OPNA_USE_RESUME` | `TRUE` | amostras do Makoto; pausa e retomada |
 | `VGM_USE_*`, `LVGM_USE_*` | chips comuns | chips dos players VGM e lVGM |
 | `AYFX_BUFFER` | `AYFX_BUFFER_PT3` | onde os efeitos são escritos |
 | `ARKOS_BUFFER_ADDR` | por máquina | variáveis dos players Arkos |

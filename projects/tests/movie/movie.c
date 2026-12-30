@@ -2,6 +2,7 @@
 // the screen are simulated: the tests call the functions of the interruption
 // handler. The music player and the segments are simulated too.
 #include "msxgl.h"
+#define TESTS_DONE()				VDP_SetPaletteEntry(15, 0x0777) // The palette is black after the tests
 #include "../test.h"
 #include "memory.h"
 #include "mgv/mgv_player.h"
@@ -107,11 +108,13 @@ bool IsFilled(u16 addr, u16 size, u8 val)
 	return IsVRAMFilled(addr + FIRST_PAGE, 0, size, val);
 }
 
-// The interruption of some frames
+// The interruption of some frames (the handler does not expect another one)
 void VideoFrames(u8 num)
 {
+	DisableInterrupt();
 	loop (i, num)
 		MGV_VBlankHandler();
+	EnableInterrupt();
 }
 
 u8 Test_VideoCommands()
@@ -280,7 +283,9 @@ bool CineFrame(u8 num)
 	{
 		MGC_Update();
 		u16 seg = g_Seg;
+		DisableInterrupt();
 		MGC_InterruptHandler();
+		EnableInterrupt();
 		if (g_Seg != seg)
 			ok = FALSE;
 	}

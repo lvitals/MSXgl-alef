@@ -104,7 +104,7 @@ Cabeçalhos sem módulo: `core.h` (tipos `u8`, `i16`..., macros), `color.h`,
 | `compress/bitbuster2` | `Bitbuster2_UnpackToRAM`, `Bitbuster2_UnpackToVRAM` |
 | `compress/lz48` | `LZ48_UnpackToRAM`, `LZ48_UnpackToVRAM` |
 | `compress/zx0` | `ZX0_UnpackToRAM`, `ZX0_UnpackToVRAM` |
-| `compress/unpack_vram` | parte comum das funções para VRAM, incluída pela montagem |
+| `compress/unpack_vram`, `*_vram` | as funções para VRAM, incluídas pela montagem; só os programas que as chamam ficam com elas |
 
 ## Disco e rede
 
@@ -113,6 +113,7 @@ Cabeçalhos sem módulo: `core.h` (tipos `u8`, `i16`..., macros), `color.h`,
 | `dos` | MSX-DOS 1 e 2 | `DOS_OpenFCB`, `DOS_OpenHandle`, `DOS_ReadHandle`, `DOS_FindFirstEntry` |
 | `dos_mapper` | mapper de RAM do MSX-DOS 2 | `DOSMapper_Init`, `DOSMapper_Alloc`, `DOSMapper_SetPage` |
 | `tool/disk_save` | arquivos de gravação | `DiskSave_Initialize`, `DiskSave_Save`, `DiskSave_Load` |
+| `tool/file` | copia um arquivo, com o MSX-DOS 2 (sem cabeçalho: declare a função) | `File_Copy` |
 | `network/obsonet` | placa ObsoNET | `ONET_Initialize` |
 
 ## Ferramentas
